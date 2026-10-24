@@ -1,12 +1,19 @@
 import 'server-only';
+import { cache } from 'react';
 import { api, unwrap } from '@/lib/api/client';
+
+/** The fleet across institutions, read once per request (the shell's device shows it too). */
+export const fleetOverview = cache(async () => {
+  const client = await api();
+  return unwrap(await client.GET('/api/v1/platform/fleet'));
+});
 
 /** P01 / UC-18 */
 export async function overview() {
   const client = await api();
   const [health, fleet] = await Promise.all([
     client.GET('/api/v1/platform/health').then(unwrap),
-    client.GET('/api/v1/platform/fleet').then(unwrap),
+    fleetOverview(),
   ]);
   return { health, fleet };
 }

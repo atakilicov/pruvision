@@ -55,7 +55,8 @@ async function refresh(refreshToken: string): Promise<TokenPair | null> {
 }
 
 export const config = {
-  // Everything except static files (the brand artwork and tab icons are fetched by the sign-in page
-  // and by browsers without a session) and the route that clears an expired session.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|brand/|auth/expired).*)'],
+  // Everything except static files (the brand artwork, the 3D device and its display fonts, and the
+  // tab icons are fetched by the sign-in page and by browsers without a session) and the route that
+  // clears an expired session.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|brand/|models/|auth/expired).*)'],
 };

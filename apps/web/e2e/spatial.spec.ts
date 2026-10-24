@@ -1,0 +1,198 @@
+import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { signInAsAdmin } from './support';
+
+// The spatial shell (WD-16): the one 3D Physical Master, the dock, the ornaments.
+// Besides the checks, these tests write the screenshots for design review.
+
+const SHOTS = 'e2e/screenshots';
+const VIEWPORTS: Record<'desktop' | 'mobile', BrowserContextOptions> = {
+  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
+  mobile: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+};
+
+/** The stage has drawn the 3D model (until then the poster stands in). */
+async function deviceReady(page: Page) {
+  await expect(page.locator('[data-ready]')).toHaveCount(1, { timeout: 20_000 });
+}
+
+function dock(page: Page) {
+  return page.getByRole('navigation', { name: 'Sections' });
+}
+
+async function centre(page: Page, selector: string) {
+  const box = (await page.locator(selector).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
+}
+
+async function newPage(browser: Browser, options: BrowserContextOptions) {
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, ...options });
+  return { context, page: await context.newPage() };
+}
+
+test.describe('Spatial shell (WD-16)', () => {
+  test('draws the device in WebGL and flies it between the hero and the corner', async ({ page }) => {
+    await signInAsAdmin(page);
+    await deviceReady(page);
+    const stage = page.locator('[data-anchor]');
+
+    // The canvas really draws: without it the picture changes.
+    const drawn = await stage.screenshot();
+    await stage.locator('canvas').evaluate((canvas) => (canvas.style.visibility = 'hidden'));
+    const without = await stage.screenshot();
+    await stage.locator('canvas').evaluate((canvas) => (canvas.style.visibility = ''));
+    expect(drawn.equals(without)).toBe(false);
+
+    // On the dashboard it rests on the hero, which tells its screen as text.
+    await expect(page.locator('[data-device-slot="hero"]')).toContainText('Physical Masters');
+    const hero = await centre(page, '[data-device-slot="hero"]');
+    const atHero = await centre(page, '[data-anchor]');
+    expect(Math.abs(atHero.x - hero.x)).toBeLessThan(2);
+
+    // Elsewhere it settles in the top corner, as a link to the fleet named after its state.
+    await dock(page).getByRole('link', { name: 'Users & roles' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Users & roles');
+    const corner = page.getByRole('link', { name: /^Physical Masters: / });
+    await expect(corner).toBeVisible();
+    await expect(page.locator('[data-anchor="fixed"]')).toHaveCount(1, { timeout: 5_000 });
+    const slot = await centre(page, '[data-device-slot="corner"]');
+    const atCorner = await centre(page, '[data-anchor]');
+    expect(atCorner.width).toBeLessThan(hero.width / 3);
+    expect(Math.hypot(atCorner.x - slot.x, atCorner.y - slot.y)).toBeLessThan(atCorner.width / 2);
+
+    await corner.click();
+    await expect(page).toHaveURL(/\/devices$/);
+    // Back on the dashboard it flies back to the hero.
+    await dock(page).getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page.locator('[data-anchor="flow"]')).toHaveCount(1, { timeout: 5_000 });
+  });
+
+  test('is driven by keyboard: command palette and dock labels', async ({ page }) => {
+    await signInAsAdmin(page);
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(palette).toBeVisible();
+    await palette.getByRole('combobox').fill('phys');
+    await expect(palette.getByRole('option', { selected: true })).toHaveText('Physical Masters');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/devices$/);
+    await expect(palette).toBeHidden();
+
+    // Moving through the dock with Tab shows each button's label.
+    await dock(page).getByRole('link', { name: 'Dashboard' }).focus();
+    await page.keyboard.press('Tab');
+    const focused = dock(page).getByRole('link', { name: 'Users & roles' });
+    await expect(focused).toBeFocused();
+    const label = focused.locator('span').first();
+    await expect.poll(() => label.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
+  });
+
+  test('respects Reduce Motion and Reduce Transparency', async ({ browser }) => {
+    const { context, page } = await newPage(browser, { ...VIEWPORTS.desktop, reducedMotion: 'reduce' });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await signInAsAdmin(page);
+    await deviceReady(page);
+    // Solid surfaces instead of glass.
+    const material = await dock(page).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { blur: style.backdropFilter, background: style.backgroundColor };
+    });
+    expect(material.blur).toBe('none');
+    expect(material.background).toMatch(/^rgb\(/);
+
+    // No flight: the device fades out and in at its new place.
+    const anchors = new Set<string>();
+    await page.exposeFunction('noteAnchor', (anchor: string) => anchors.add(anchor));
+    await page.evaluate(() => {
+      const stage = document.querySelector('[data-anchor]')!;
+      new MutationObserver(() => (window as unknown as { noteAnchor(a: string): void }).noteAnchor(stage.getAttribute('data-anchor') ?? '')).observe(stage, {
+        attributes: true,
+        attributeFilter: ['data-anchor'],
+      });
+    });
+    await dock(page).getByRole('link', { name: 'Users & roles' }).click();
+    await expect(page.locator('[data-anchor="fixed"]')).toHaveCount(1, { timeout: 5_000 });
+    expect([...anchors]).not.toContain('flight');
+    await context.close();
+  });
+
+  test('screenshots in light and dark, desktop and mobile', async ({ browser }) => {
+    test.setTimeout(180_000);
+    for (const scheme of ['light', 'dark'] as const)
+      for (const [name, options] of Object.entries(VIEWPORTS)) {
+        const { context, page } = await newPage(browser, { ...options, colorScheme: scheme });
+        await signInAsAdmin(page);
+        await deviceReady(page);
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: `${SHOTS}/spatial-dashboard-${scheme}-${name}.png` });
+        await page.goto('/users');
+        await deviceReady(page);
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/spatial-users-${scheme}-${name}.png` });
+        // The page itself never scrolls sideways (wide tables scroll inside their window).
+        const width = options.viewport!.width;
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        if (name === 'desktop') {
+          await page.keyboard.press('ControlOrMeta+k');
+          await page.getByRole('combobox').fill('re');
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${SHOTS}/spatial-palette-${scheme}.png` });
+          await page.keyboard.press('Escape');
+          await page.getByRole('button', { name: 'Ayşe Yılmaz' }).click();
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${SHOTS}/spatial-account-${scheme}.png` });
+        }
+        await context.close();
+      }
+  });
+
+  test('films the flight from the dashboard to the corner and back', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const { context, page } = await newPage(browser, { viewport: { width: 1440, height: 900 } });
+    await signInAsAdmin(page);
+    await deviceReady(page);
+    await page.waitForTimeout(800);
+
+    // Frames on one sheet (a Playwright video needs an extra ffmpeg download, and QuickTime plays no WebM).
+    // Shots are taken from the click until the device has landed; the sheet keeps the last
+    // frame before the flight, the flight and the landing, at most nine.
+    const frames: { label: string; data: string }[] = [];
+    const film = async (label: string, go: () => Promise<void>) => {
+      const start = Date.now();
+      await go();
+      const shots: { anchor: string | null; at: number; data: string }[] = [];
+      while (Date.now() - start < 4_000) {
+        const anchor = await page.locator('[data-anchor]').getAttribute('data-anchor');
+        const shot = await page.screenshot({ type: 'jpeg', quality: 75 });
+        shots.push({ anchor, at: Date.now() - start, data: shot.toString('base64') });
+        if (anchor !== 'flight' && shots.some((s) => s.anchor === 'flight')) break;
+      }
+      const first = Math.max(0, shots.findIndex((s) => s.anchor === 'flight') - 1);
+      const flight = shots.slice(first);
+      const step = Math.max(1, (flight.length - 1) / 8);
+      for (let i = 0; i < Math.min(9, flight.length); i++) {
+        const shot = flight[Math.round(i * step)];
+        frames.push({ label: `${label} · ${shot.at} ms · ${shot.anchor}`, data: shot.data });
+      }
+    };
+    await film('Dashboard → Users & roles', () => dock(page).getByRole('link', { name: 'Users & roles' }).click());
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Users & roles');
+    await page.waitForTimeout(500);
+    await film('Users & roles → Dashboard', () => dock(page).getByRole('link', { name: 'Dashboard' }).click());
+    await context.close();
+
+    const sheet = await browser.newPage({ viewport: { width: 1476, height: 900 } });
+    await sheet.setContent(
+      `<body style="margin:0;padding:6px;display:grid;grid-template-columns:repeat(3,480px);gap:6px;background:#2c2c2e;font:12px -apple-system,sans-serif;color:#eee">${frames
+        .map(
+          (f) =>
+            `<figure style="margin:0"><img style="display:block;width:480px" src="data:image/jpeg;base64,${f.data}"><figcaption style="padding:3px 0 6px">${f.label}</figcaption></figure>`,
+        )
+        .join('')}</body>`,
+    );
+    await sheet.screenshot({ path: `${SHOTS}/spatial-flight-frames.png`, fullPage: true });
+    await sheet.close();
+  });
+});

@@ -7,11 +7,14 @@ const PATHS = {
     'M12 13v8M8.5 9.5a5 5 0 0 1 7 0M5.5 6.5a9 9 0 0 1 13 0M12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
   building: 'M4 21V6l8-3 8 3v15M9 21v-4h6v4M8 9h.01M12 9h.01M16 9h.01M8 13h.01M12 13h.01M16 13h.01',
   check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.5 2.5L16 9.5',
+  chevronDown: 'M6 9l6 6 6-6',
   chevronRight: 'M9 6l6 6-6 6',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   cpu: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
-  device: 'M5 6h14v12H5zM8 21h8M12 18v3M8 10h8M8 13h5',
+  // The Physical Master: a rounded square, the round display, the light gap's curve.
+  device:
+    'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM14.5 13a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 13.5a7.5 7.5 0 0 1 7.5 7.5',
   export: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',

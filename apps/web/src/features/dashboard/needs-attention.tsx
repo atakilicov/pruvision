@@ -21,7 +21,7 @@ export function NeedsAttention({ items, devicesTotal }: { items: Attention[]; de
             <li key={item.key}>
               <Link href={item.href} className={styles.row}>
                 <Tile icon={item.icon} tone={item.tone} />
-                <div>
+                <div className={styles.text}>
                   <b>{item.title}</b>
                   <span>{item.text}</span>
                 </div>

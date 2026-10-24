@@ -1,0 +1,32 @@
+/* Places for the device (DeviceSlot): the stage draws it over them; they take the input. */
+.slot {
+  display: block;
+  flex: none;
+  margin: 0;
+}
+.hero {
+  aspect-ratio: 1;
+  width: 100%;
+  cursor: grab;
+  /* Horizontal drags turn the device; vertical ones still scroll the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hero:active {
+  cursor: grabbing;
+}
+.corner,
+.page {
+  border-radius: 14px;
+}
+.corner:focus-visible,
+.page:focus-visible {
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero {
+    cursor: default;
+  }
+}

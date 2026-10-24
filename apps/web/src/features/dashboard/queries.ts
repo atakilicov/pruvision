@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Schema } from '@pruvision/contracts';
+import { cache } from 'react';
 import type { IconName } from '@/components/ui/icon';
 import { api, unwrap } from '@/lib/api/client';
 
@@ -19,11 +20,17 @@ export interface Dashboard {
 
 const WEEK_MS = 7 * 86_400_000;
 
+/** Today's figures, read once per request: the shell's device shows the fleet from them too. */
+export const dashboardFigures = cache(async () => {
+  const client = await api();
+  return unwrap(await client.GET('/api/v1/dashboard/institution'));
+});
+
 /** W02: today's figures and what the Institution Admin should look at first. */
 export async function loadDashboard(now = new Date()): Promise<Dashboard> {
   const client = await api();
   const [figures, devices, imports] = await Promise.all([
-    client.GET('/api/v1/dashboard/institution').then(unwrap),
+    dashboardFigures(),
     client.GET('/api/v1/devices').then(unwrap),
     client.GET('/api/v1/imports').then(unwrap),
   ]);

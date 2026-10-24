@@ -34,6 +34,8 @@ test.describe('Institution Admin panel', () => {
     ).toHaveAttribute('aria-current', 'page');
     await page.screenshot({ path: 'e2e/screenshots/w02-dashboard.png', fullPage: true });
 
+    // Sign out sits in the account menu of the top ornaments (WD-16).
+    await page.getByRole('button', { name: 'Ayşe Yılmaz' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await page.goto('/dashboard');

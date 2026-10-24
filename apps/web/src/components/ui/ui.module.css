@@ -4,14 +4,22 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 14px;
+  height: 34px;
+  padding: 0 16px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    filter 140ms ease,
+    transform 140ms ease;
+}
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 70ms;
 }
 .button:disabled {
   opacity: 0.5;
@@ -25,19 +33,22 @@
   filter: brightness(1.06);
 }
 .secondary {
-  background: var(--fill);
+  background: var(--fill-on-glass);
   color: var(--label);
 }
 .secondary:hover:not(:disabled) {
-  background: var(--fill-2);
+  background: var(--fill-on-glass-strong);
 }
 .destructive {
-  background: var(--fill);
+  background: var(--fill-on-glass);
   color: var(--red-text);
+}
+.destructive:hover:not(:disabled) {
+  background: var(--fill-on-glass-strong);
 }
 .wide {
   width: 100%;
-  height: 36px;
+  height: 40px;
 }
 
 /* Badges: role chips */
@@ -62,7 +73,7 @@
 }
 .badge-gray {
   color: var(--label-2);
-  background: var(--fill);
+  background: var(--fill-on-glass);
 }
 .badge-green {
   color: var(--green-text);
@@ -136,27 +147,36 @@
 .header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 16px;
-  margin-bottom: 20px;
+  margin: 6px 0 24px;
+}
+.header > div:first-child {
+  min-width: 0;
 }
 .subtitle {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: 6px;
+  font-size: 14px;
   color: var(--label-2);
+}
+/* The device sits next to the title on narrow screens only (see DeviceSlot). */
+.header-device {
+  display: none;
 }
 
 /* KPI tiles */
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 16px;
+  margin-bottom: 22px;
 }
 .kpi {
-  background: var(--fill);
-  border-radius: var(--radius-card);
-  padding: 14px 16px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rims), var(--shadow-window);
+  border-radius: 20px;
+  padding: 16px 18px;
 }
 .kpi-label {
   display: block;
@@ -168,7 +188,7 @@
   display: block;
   margin-top: 4px;
   font-family: var(--display);
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -180,13 +200,15 @@
 
 /* Cards */
 .card {
-  background: var(--surface);
-  border: 0.5px solid var(--separator);
-  border-radius: var(--radius-card);
-  padding: 14px 18px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rims), var(--shadow-window);
+  border-radius: var(--radius-window);
+  padding: 18px 22px;
 }
 .card-title {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+  font-size: 17px;
 }
 
 /* Tables */
@@ -213,7 +235,11 @@
   vertical-align: middle;
 }
 .table tbody tr:nth-child(even) td {
-  background: var(--row-alt);
+  background: var(--fill-on-glass);
+  background: color-mix(in srgb, var(--fill-on-glass) 45%, transparent);
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
 }
 .muted {
   color: var(--label-2);
@@ -252,11 +278,11 @@
   color: var(--label-2);
 }
 .input {
-  height: 36px;
-  padding: 0 11px;
+  height: 38px;
+  padding: 0 12px;
   border-radius: var(--radius-control);
   border: 0.5px solid var(--separator);
-  background: var(--surface);
+  background: var(--field);
   font-size: 14px;
 }
 .input:focus-visible {
@@ -294,7 +320,7 @@
   color: var(--label);
 }
 .segment[aria-current='page'] {
-  background: var(--surface);
+  background: var(--dock-active);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   font-weight: 600;
 }
@@ -303,15 +329,26 @@
 .dialog {
   margin: auto;
   border: 0;
-  border-radius: 16px;
-  padding: 22px 22px 18px;
+  border-radius: 26px;
+  padding: 24px 24px 20px;
   width: min(440px, calc(100vw - 32px));
-  background: var(--surface);
+  background: var(--glass-thick);
+  backdrop-filter: var(--glass-blur);
   color: var(--label);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--glass-rims), var(--shadow-dialog);
+}
+.dialog[open] {
+  animation: materialize 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .dialog::backdrop {
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--scrim);
+}
+@keyframes materialize {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(6px);
+  }
 }
 .dialog h2 {
   font-size: 18px;
@@ -377,8 +414,8 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 14px;
-  margin-bottom: 20px;
+  gap: 18px;
+  margin-bottom: 22px;
 }
 .span-all {
   grid-column: 1 / -1;
@@ -399,7 +436,7 @@
   font-weight: 500;
   padding: 5px 12px;
   border-radius: 999px;
-  background: var(--fill);
+  background: var(--fill-on-glass);
   color: var(--label-2);
 }
 .steps li::before {
@@ -427,7 +464,7 @@
 .bar-track {
   height: 8px;
   border-radius: 4px;
-  background: var(--fill-2);
+  background: var(--fill-on-glass-strong);
   overflow: hidden;
 }
 .bar-fill {
@@ -536,4 +573,25 @@
 .row-link a:not(.stretch) {
   position: relative;
   z-index: 1;
+}
+
+@media (max-width: 640px) {
+  .header {
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 2px;
+  }
+  .header > div:first-child {
+    flex: 1;
+  }
+  .header-device {
+    display: block;
+    order: 1;
+    width: 52px;
+    height: 52px;
+  }
+  .header > :not(div:first-child):not(.header-device) {
+    order: 2;
+    flex-basis: 100%;
+  }
 }

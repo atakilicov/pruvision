@@ -1,0 +1,43 @@
+{
+  "units": "mm",
+  "source": "hardware/enclosure/pruvision_enclosure.scad (make web-model)",
+  "model": "/models/physical-master.glb?v=ae023edbdb",
+  "box": {
+    "width": 60,
+    "height": 60,
+    "depth": 24,
+    "cornerRadius": 7.5
+  },
+  "display": {
+    "center": [
+      9,
+      9,
+      9.5
+    ],
+    "windowDiameter": 33.4,
+    "activeDiameter": 32.4,
+    "glassDiameter": 35,
+    "frontZ": 12
+  },
+  "poster": {
+    "file": "/models/physical-master.png?v=8cd5dbd4c3",
+    "size": 1024,
+    "screen": {
+      "cx": 0.6226,
+      "cy": 0.3695,
+      "radius": 0.146,
+      "matrix": [
+        0.997,
+        -0.0773,
+        -0.0105,
+        1.1094
+      ]
+    },
+    "device": {
+      "x": 0.1672,
+      "y": 0.1279,
+      "width": 0.6627,
+      "height": 0.6843
+    }
+  }
+}

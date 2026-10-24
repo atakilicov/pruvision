@@ -1,28 +1,67 @@
+/* W02: a centred composition around the device. */
+.greeting {
+  text-align: center;
+  margin: 4px 0 6px;
+}
+.greeting h1 {
+  font-size: 34px;
+  letter-spacing: -0.025em;
+}
+.greeting p {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--label-2);
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(200px, 270px) minmax(300px, 460px) minmax(200px, 270px);
+  justify-content: center;
+  align-items: center;
+  gap: 8px 32px;
+  margin-bottom: 18px;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.side > * {
+  padding: 18px 20px 16px;
+}
+.device {
+  max-width: 460px;
+  justify-self: center;
+}
+
+/* Needs attention */
 .list {
   list-style: none;
 }
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 4px;
+  gap: 14px;
+  padding: 12px 8px;
   border-top: 0.5px solid var(--separator);
-  border-radius: 6px;
+  border-radius: 14px;
+  transition: background-color 140ms ease;
 }
 .list li:first-child .row {
   border-top: 0;
 }
 .row:hover {
-  background: var(--fill);
+  background: var(--fill-on-glass);
 }
-.row > div {
+.text {
   flex: 1;
+  min-width: 0;
 }
-.row b {
+.text b {
   display: block;
   font-weight: 600;
 }
-.row span {
+.text span {
   font-size: 13px;
   color: var(--label-2);
 }
@@ -35,4 +74,37 @@
   gap: 12px;
   padding: 8px 4px;
   color: var(--label-2);
+}
+
+/* Narrower: the device on top, the figures two by two below it. */
+@media (max-width: 1000px) {
+  .stage {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .device {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: min(400px, 100%);
+  }
+  .side {
+    display: contents;
+  }
+}
+@media (max-width: 640px) {
+  .greeting h1 {
+    font-size: 28px;
+  }
+  .greeting p {
+    font-size: 14px;
+  }
+  .stage {
+    gap: 12px;
+  }
+  .device {
+    width: min(300px, 100%);
+  }
+  .side > * {
+    padding: 14px 16px 12px;
+  }
 }

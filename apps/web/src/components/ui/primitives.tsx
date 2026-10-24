@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import Link from 'next/link';
+import { DeviceSlot } from '@/features/devices/stage/device-slot';
 import { Icon, type IconName } from './icon';
 import styles from './ui.module.css';
 
@@ -75,6 +76,7 @@ export function PageHeader({
         {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
       </div>
       {actions}
+      <DeviceSlot variant="page" className={styles['header-device']} />
     </header>
   );
 }

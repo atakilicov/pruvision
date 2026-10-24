@@ -192,6 +192,10 @@ build: ## Build API and web panel
 contracts: ## Regenerate packages/contracts from the API (after API changes)
 	pnpm -s contracts
 
+.PHONY: web-model
+web-model: ## The panel's 3D Physical Master from the enclosure: GLB, display layout, poster (apps/web/public/models)
+	cd $(WEB) && OPENSCAD=$(OPENSCAD) node scripts/build-device-model.mjs && node scripts/render-device-poster.mjs
+
 .PHONY: format
 format: ## Prettier on API and web sources
 	cd $(API) && pnpm -s format
