@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 3, 24 Oct 2026 (input for SDD) |
+| Status | Draft 4, 25 Oct 2026 (input for SDD) |
 | Scope | `apps/web`: the Institution Admin panel (UC-11–UC-17, mock-ups W01–W10) and the platform console (UC-18, UC-19, P01–P03) |
 | Inputs | `ui/PRUVISION_UI_22COMP1035.pdf`, `sdd/api-design.md`, `packages/contracts` |
 
@@ -18,13 +18,21 @@
 | WD-06 | **Errors.** `unwrap()` turns a `401` into `/auth/expired` (a route handler that clears the cookies; otherwise the proxy and the panel would redirect to each other) and other failures into `ApiError` for `error.tsx`. Server Actions map API error `code`s to field messages. | Problem details (api-design §5) carry stable codes. |
 | WD-07 | **Forms run actions through `useFormAction`** (`onSubmit` + `startTransition`) instead of `<form action>`. | With `<form action>`, React 19 resets the fields when the action finishes, and the e2e tests showed the reset overwriting values typed meanwhile. A failed attempt must keep the input. |
 | WD-08 | **Access.** The `(panel)` layout reads `/me` once per request (React `cache`) and shows the panel only to Institution Admins. Sign-in rejects accounts without an admin or platform role and offers only those contexts in the institution chooser. | The RAD gives the web panel to administrators; instructors and students use the mobile app. |
-| WD-09 | **Visual language from the approved mock-ups:** iOS system colours, SF Pro, macOS sidebar, KPI tiles, "Needs attention" list, quiet tables. Tokens are CSS custom properties with a dark-mode variant; components use CSS Modules. | `ui/style.css` is the reference; the brief fixes the look. |
-| WD-10 | **Accessibility floor.** Labels point at inputs (`htmlFor`); hints and errors are linked with `aria-describedby` and `aria-invalid`; checkbox groups use `fieldset`/`legend`; dialogs are native `<dialog>` (focus trap, Esc); `:focus-visible` ring; reduced motion respected. | NFR-U; the e2e tests select elements by role and label, which also checks these. |
+| WD-09 | **Visual language: the mock-ups' Apple language in a spatial shell.** iOS system colours, SF Pro, KPI tiles, the "Needs attention" list and quiet tables stay; pages become glass windows over a soft room, and the macOS sidebar gives way to a floating dock and a command palette (WD-16). Tokens are CSS custom properties with dark-mode and reduced-transparency variants; components use CSS Modules. No UI library. | `ui/style.css` stays the reference for colour and type. The spatial shell leaves the screen to the content and to the device the product is about. |
+| WD-10 | **Accessibility floor.** Labels point at inputs (`htmlFor`); hints and errors are linked with `aria-describedby` and `aria-invalid`; checkbox groups use `fieldset`/`legend`; dialogs are native `<dialog>` (focus trap, Esc); `:focus-visible` ring; reduced motion and reduced transparency respected (WD-23). | NFR-U; the e2e tests select elements by role and label, which also checks these. |
 | WD-11 | **Forms as data.** `FormDialog` and `InlineForm` take field descriptions (`FieldSpec[]`), so Server Components declare forms and pass a Server Action bound to its IDs (`action.bind(null, id)`). `ActionButton` runs a bound action, with a confirmation dialog for consequential steps (deactivate, decommission, suspend). | One accessible form implementation (labels, `aria-describedby`, errors) for about thirty forms. |
 | WD-12 | **Files through the panel.** Exports and `skipped-rows.csv` are downloaded from route handlers under `/files/…` that stream the API response with the session's token; uploads (imports, firmware) are sent by Server Actions as multipart. Body limit 11 MB. | The browser never holds an API token (WD-03). |
 | WD-13 | **Background work is polled.** Pages showing an import, export or roll-out in progress reload themselves every few seconds until it is done. | Simple and enough for minutes-long jobs; no WebSocket needed. |
 | WD-14 | **Two consoles, one app.** `(panel)` serves Institution Admins; `(platform)` serves platform-scoped sessions, with navigation by platform role (System Admin: overview, firmware & fleet; Superadmin: overview, institutions, admins, settings, audit). A platform session that opens the panel is sent to `/platform`. | AD-09: platform roles never see attendance content. |
 | WD-15 | **Live device pages refresh in place.** W07 (15 s), W08 (5 s) and the onboarding wait step (3 s, until Ready) call `router.refresh()` from `AutoRefresh` while the tab is visible, instead of a meta refresh. | Device state changes within seconds; `router.refresh()` keeps typed input, open dialogs and the scroll position. |
+| WD-16 | **Spatial shell.** Top ornaments: an identity pill (lockup and the institution or "Platform"), a search button (⌘K / Ctrl+K), an account menu (popover with e-mail, role and Sign out) and the small device. A floating dock at the bottom holds the sections: icons, label on hover or focus, active marker, unread badge (announced through `aria-describedby`). The command palette is a native `<dialog>` with a combobox and a listbox; it lists the sections, the pages below them and actions (register a device, new import). Content scrolls under the ornaments behind a scroll-edge fade. At 640 px and below the dock becomes a full-width tab bar and the device sits small next to the page title. The dock keeps `aria-label="Sections"` and the section names. | Content gets the whole window, navigation stays in one place, and every section is two keystrokes away. Keeping the navigation's accessible names keeps screen readers and the e2e tests working unchanged. |
+| WD-17 | **One persistent device.** `StageProvider` in the `(panel)`, `(platform)` and `sign-in` layouts renders one stage (a portal to `<body>`) holding one React Three Fiber canvas. Pages and the shell mark places for it with `<DeviceSlot>` (variants `hero`, `page`, `corner`). The stage rests on the most important visible slot (hero, then page, then corner; CSS decides visibility per width, and `:has()` hides the corner and page slots while a hero is on the page, already in the server HTML) and flies between slots on springs (x, y and size; response 0.5 s, critically damped). The canvas switches resolution only at the start and the end of a flight. A slot in the page scrolls with it; the corner stays fixed. | Layouts survive navigation and `router.refresh()`, so the model loads once and the canvas never remounts. Moving one picture between places reads as one object, the device, following the user. |
+| WD-18 | **The 3D cost stays out of the first load.** three.js and React Three Fiber live only in `features/devices/model`, reached through `next/dynamic` (`ssr: false`) once the page is idle (`requestIdleCallback`, at most 1.5 s) and only where WebGL 2 exists. The canvas renders on demand: while the hero drifts or is turned, while the display animates, and at the two resolution switches of a flight (the flight itself is a CSS transform); otherwise it draws nothing. Lighting is a studio environment built from emissive panels (PMREM), so nothing is downloaded at runtime; the floor shadow is redrawn only when the pose changes; DPR 1–2, `powerPreference: low-power`. Measured on the production build: first-load JS about +10 KB gzip per panel and platform route (shell, slots, 2D display drawing; `/dashboard` 177.0 → 186.9 KB), +8.9 KB on `/sign-in`; the 3D chunk is 250 KB gzip (948 KB raw), loaded once; the model 951 KB (349 KB gzip), the poster 122 KB, display fonts 120 KB. The server output has no three.js. | A management panel must open fast on any machine; the device is a reward after the content, not a gate before it. |
+| WD-19 | **The model comes from the enclosure.** `make web-model` exports the front and back covers of `hardware/enclosure/pruvision_enclosure.scad` with OpenSCAD (manifold back end; the `.scad` is only read), then `scripts/build-device-model.mjs` creases the normals, bakes ambient occlusion into vertex colours (voxel ray marching with adaptive refinement), stores normals as 16-bit values and writes `public/models/physical-master.glb` and `physical-master.json` (box, display centre and diameters from the `.scad` parameters, cache-busting `?v=` hashes). `scripts/render-device-poster.mjs` renders the same scene in headless Chrome to `physical-master.png` and records where the device and its screen lie on it. `scripts/freeze-display-fonts.py` freezes the tabular and slashed-zero features into the firmware's Inter and Phosphor subsets. The generated files are committed; `proxy.ts` lets `models/` through without a session. | One geometry: the panel shows the enclosure that gets printed. The browser does no CAD work and needs no texture or HDR file. |
+| WD-20 | **The display is drawn the way the firmware draws it.** `features/devices/display/draw.ts` paints a face on a 2D canvas in the GC9A01's 240 × 240 pixel space with the firmware's slot table, colours as the RGB565 panel shows them, its fonts and its truncation (`firmware/design/round-ui-spec.md`). The same drawing is the 3D screen's texture and the small 2D displays. `device-screens.ts` picks the firmware screen for a device's reported state (Fig. 12) and fills it from the device, its room's sessions today, the live count and the instructor, in the device's display language. Only live status is shown: no light-gap colour, no exploded view. Every display has a text equivalent (a figure caption or visually hidden cell text); the canvas itself is `aria-hidden`. | The panel shows what the classroom sees, as far as the API knows. One drawing module keeps the 3D and 2D displays identical. |
+| WD-21 | **One model for the fleet, the device itself on its own pages.** W02, P01 and the corner show the fleet: the ring is the online share coloured by the worst state (Safe Hold red, not reporting orange, otherwise green), the centre `online / total`, below it the live sessions (institution) or institutions (platform). The corner device links to `/devices` (`/platform` for platform sessions) and is named after the fleet's state. W08 and the onboarding steps make that one device the hero; the wizard shows the pairing screen the admin will read on the real device. W07 rows show a small 2D display each instead of 24 models. | One object stands for the product everywhere; the numbers it shows are the ones next to it. Many WebGL contexts would cost more than they tell. |
+| WD-22 | **Direct manipulation.** Dragging the hero turns the device up to ±35° yaw and ±15° pitch with rubber banding at the limits; on release it springs back to its rest pose with the drag's velocity (response 0.42 s, damping 0.8). Resting, the hero drifts slowly (under 1°, cycles of 9–11 s) while it is on screen. | The device should feel like an object on the desk, not a picture; the limits keep its face readable. |
+| WD-23 | **Fallbacks and preferences.** Until the scene is ready, and for good without WebGL 2, on a lost context or a load error, the poster stands in with the live 2D display drawn over its screen (the poster records the screen's position and transform). Reduce Motion: a short fade instead of the flight, no drift, no turning, no animated screens. Reduce Transparency: glass turns opaque and loses its blur. Dark mode follows the system (tokens, and the scene dims its light). | The page works and says the same thing on every machine and with every setting. |
 
 ## 2. Structure
 
@@ -32,16 +40,23 @@
 apps/web/src/
   proxy.ts                    session check + token refresh (WD-04)
   app/
-    sign-in/, sign-in/choose/ W01 and the institution chooser (UC-01 step 3)
+    sign-in/, sign-in/choose/ W01 and the institution chooser (UC-01 step 3); the layout holds a stage
     auth/expired/route.ts     clears a rejected session (WD-06)
-    (panel)/layout.tsx        sidebar shell + admin gate (WD-08)
+    (panel)/layout.tsx        spatial shell + admin gate (WD-08, WD-16)
+    (platform)/layout.tsx     spatial shell for platform sessions (WD-14)
     (panel)/dashboard|users|devices/page.tsx
   features/<feature>/         queries.ts (server-only reads), actions.ts (Server Actions),
                               feature components
-  components/ui/              primitives (Button, Badge, Status, Kpi, Table, Field, Modal …), icons
-  components/shell/           sidebar
+  features/devices/display/   faces, the firmware's drawing, screens per device state (WD-20)
+  features/devices/model/     the 3D scene, a lazy chunk (WD-18), and the model's layout
+  features/devices/stage/     the persistent stage, slots and flight (WD-17)
+  components/ui/              primitives (Button, Badge, Status, Kpi, Table, Field, Modal …), icons, brand
+  components/shell/           ornaments, dock, command palette, account menu, hero stage, loading
   lib/api/                    typed client, unwrap, problem details
+  lib/motion/                 springs and rubber banding
   lib/session/                cookie names and options, current user (DAL)
+apps/web/scripts/             model, poster and display fonts (WD-19)
+apps/web/public/models/       their output, committed
 ```
 
 Rules:
@@ -50,21 +65,22 @@ Rules:
 - Only `lib/api` talks to the API.
 - Only `features/*/actions.ts` and `proxy.ts` write cookies.
 - Filters live in the URL (`/users?role=students&q=…`), so pages are linkable and the back button works.
+- Pages place the device with `<DeviceSlot>` and never render a canvas; only `features/devices/model` imports three.js, and only the stage loads it.
 
 ## 3. Screens
 
 | Screen | Route | Content |
 |---|---|---|
 | W01 Sign in (+ context choice) | `/sign-in`, `/sign-in/choose` | UC-01 |
-| W02 Dashboard | `/dashboard` | KPIs from `/dashboard/institution` (sessions today/live, records verified today, in review, devices online); "Needs attention": device alerts (Safe Hold, offline, failed update) and imports with skipped rows in the last 7 days |
+| W02 Dashboard | `/dashboard` | the fleet's device in the middle (WD-21) with KPIs from `/dashboard/institution` on both sides (sessions today/live, records verified today, in review, devices online); "Needs attention": device alerts (Safe Hold, offline, failed update) and imports with skipped rows in the last 7 days |
 | W03 Users & roles | `/users`, `/users/{id}` | list, filters, search, invite; detail: roles, deactivate/activate, phone binding reset |
 | W04 Courses & timetables | `/courses`, `/courses/{id}`, `/courses/rooms`, `/courses/rooms/{id}`, `/courses/terms`, `/courses/terms/{id}` | courses per term, instructors, enrolments, weekly slots with conflict explanation; rooms and a room's week; terms, days without classes, session generation with preview |
 | W05/W06 Data import | `/imports`, `/imports/{id}` | upload, column mapping with examples, validation result, skipped rows download, commit; integration API keys |
-| W07/W08 Physical Masters | `/devices`, `/devices/new`, `/devices/{id}/setup`, `/devices/{id}` | list (live); onboarding wizard: power on and Wi-Fi (what the display shows, troubleshooting), serial number + pairing code (`K7Q2-M9XD` or `K7Q2M9XD`, Crockford check before the API), free room, then a wait step that follows the first start until Ready; detail: live status (state with explanation, online, last contact, time source, firmware, schedule, room), display preview, alerts (acknowledge), configuration desired vs reported (Pending/Applied), move, re-sync, restart (confirmed; only while reporting), recent commands with the device's answers, certificate, decommission (confirmed by typing the serial number) |
+| W07/W08 Physical Masters | `/devices`, `/devices/new`, `/devices/{id}/setup`, `/devices/{id}` | list (live, a small display per row); onboarding wizard, beside the device showing its pairing screen: power on and Wi-Fi (what the display shows, troubleshooting), serial number + pairing code (`K7Q2-M9XD` or `K7Q2M9XD`, Crockford check before the API), free room, then a wait step that follows the first start until Ready; detail: the device as hero showing its display, live status (state with explanation, online, last contact, time source, firmware, schedule, room), alerts (acknowledge), configuration desired vs reported (Pending/Applied), move, re-sync, restart (confirmed; only while reporting), recent commands with the device's answers, certificate, decommission (confirmed by typing the serial number) |
 | W09 Policies | `/policies` | institution default, instructor limits, threshold, history; `If-Match` |
 | W10 Reports & retention | `/reports`, `/reports/courses/{id}`, `/reports/exports`, `/reports/retention`, `/reports/audit` | institution and course reports, attendance by department, CSV/PDF exports, retention periods and runs, audit log |
-| Notifications | `/notifications` | the admin's in-app notifications, unread count in the sidebar |
-| P01 Platform overview | `/platform` | health (API, MQTT, database, outbox) and fleet by state |
+| Notifications | `/notifications` | the admin's in-app notifications, unread count on the dock |
+| P01 Platform overview | `/platform` | the fleet's device across institutions (WD-21) between health figures (API, MQTT, database, outbox), fleet by state |
 | P02 Institutions | `/platform/institutions`, `/{id}` | create with first admin, rename, suspend/reactivate, invite admins |
 | P03 Firmware & fleet | `/platform/firmware`, `/platform/firmware/rollouts/{id}` | releases with progress, upload, pilot roll-out, per-device result |
 | Platform admins, settings, audit | `/platform/admins`, `/platform/settings`, `/platform/audit` | UC-19 step 4–5 |
@@ -72,14 +88,17 @@ Rules:
 Deviations from the mock-ups:
 
 - W04 shows the room's week as day columns instead of an hour grid: lectures rarely share hour boundaries, and columns stay readable on narrow screens.
-- W08's display preview is derived from the reported state; the device sends no screen contents.
+- The displays on W07, W08 and the home pages are reckoned from the reported state, the room's sessions today and the live counts; the device sends no screen contents.
+- The device in the panel is the one being built (`hardware/enclosure`: ESP32-S3 with the round GC9A01 display, `firmware/design/round-ui-spec.md`), not the rectangular display of mock-up D01 and the RAD.
+- No sidebar: the sections are on the dock and in the command palette (WD-16), and Sign out is in the account menu.
 - W10 groups attendance by department (the course field) instead of faculty, which the data model does not hold.
 
 ## 4. Tests
 
-`pnpm --filter @pruvision/web test:e2e` (Playwright with the system Chrome), 14 tests:
+`pnpm --filter @pruvision/web test:e2e` (Playwright with the system Chrome), 23 tests:
 
 - **Servers:** the built API on its own seeded database (`pruvision_e2e_web`) with a throw-away device CA and the outbox relay running (imports and exports finish in the background), plus the built panel.
 - **Coverage:** sign-in and the admin gate; W02; W03 list, invite, roles and status; W07 onboarding wizard with a real CSR (format errors, wrong code, room taken meanwhile, wait step until Ready) and W08 (status, pending/applied configuration, re-sync, restart, command history, Safe Hold alert, move, offline restart blocked, typed decommission); W04 term, room, course, instructors, slot and conflict, room week, generation preview; W09 validation and save; W05/W06 CSV upload with Turkish headers, mapping, skipped rows download, commit; W10 PDF export and download, retention, audit log; P01–P03 as Superadmin and System Admin.
+- **Spatial shell** (`e2e/spatial.spec.ts`, 9 tests): the canvas really draws (the picture changes without it); the device rests on the hero, flies to the corner and back, and the corner links to `/devices`; ⌘K and the dock by keyboard; Reduce Motion (no flight) and Reduce Transparency (no blur, opaque dock); without WebGL the poster stays with a drawn 2D display and no page errors; W07, W08 (Ready, Safe Hold) and the onboarding steps; no sideways page scroll at 1440 × 900 and 390 × 844. The same tests write the review screenshots (every screen in light and dark, desktop and mobile, plus a frame sheet of the flight) to `e2e/screenshots/`, which git ignores. Headless Chrome on the development Mac draws WebGL on the GPU; on a machine without WebGL, the tests that wait for the 3D model fail rather than pass on the poster.
 - **Repeatable:** each run creates its own data (random names and e-mails).
 - **Device simulation:** the e2e API runs without a broker (`MQTT_URL` empty, so it never answers real devices on the dev broker). `e2e/support.ts` writes what the telemetry handler would (`reportStatus`, `openAlert`) straight into `pruvision_e2e_web`.

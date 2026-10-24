@@ -122,6 +122,43 @@ test.describe('Spatial shell (WD-16)', () => {
     await context.close();
   });
 
+  test('keeps the poster with a live display where WebGL is missing', async ({ browser }) => {
+    const { context, page } = await newPage(browser, VIEWPORTS.desktop);
+    // A browser without WebGL: every WebGL context request fails.
+    await context.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext as (
+        this: HTMLCanvasElement,
+        ...args: unknown[]
+      ) => unknown;
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+        value(this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+          return /webgl/.test(type) ? null : getContext.call(this, type, ...rest);
+        },
+      });
+    });
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await signInAsAdmin(page);
+    const stage = page.locator('[data-anchor]');
+    await expect(stage.locator('img')).toBeVisible();
+
+    // Past the moment the scene would load (an idle callback, at most 1.5 s): still the poster.
+    await page.waitForTimeout(2_500);
+    await expect(page.locator('[data-ready]')).toHaveCount(0);
+    // Its only canvas is the 2D display over the poster's screen, and it has drawn.
+    await expect(stage.locator('canvas')).toHaveCount(1);
+    const lit = await stage.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 60) count++;
+      return count;
+    });
+    expect(lit).toBeGreaterThan(500);
+    await page.screenshot({ path: `${SHOTS}/spatial-no-webgl-light-desktop.png` });
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
   test('screenshots in light and dark, desktop and mobile', async ({ browser }) => {
     test.setTimeout(180_000);
     for (const scheme of ['light', 'dark'] as const)
