@@ -192,6 +192,53 @@ test.describe('Spatial shell (WD-16)', () => {
       }
   });
 
+  test('institution pages in light and dark, desktop and mobile', async ({ browser }) => {
+    test.setTimeout(420_000);
+    // Lists, and the first item of each list for its detail page.
+    const pages: { name: string; path: string; first?: string }[] = [
+      { name: 'users', path: '/users', first: 'users/' },
+      { name: 'courses', path: '/courses', first: 'courses/' },
+      { name: 'rooms', path: '/courses/rooms', first: 'courses/rooms/' },
+      { name: 'terms', path: '/courses/terms', first: 'courses/terms/' },
+      { name: 'imports', path: '/imports', first: 'imports/' },
+      { name: 'policies', path: '/policies' },
+      { name: 'reports', path: '/reports', first: 'reports/courses/' },
+      { name: 'exports', path: '/reports/exports' },
+      { name: 'retention', path: '/reports/retention' },
+      { name: 'audit', path: '/reports/audit' },
+      { name: 'notifications', path: '/notifications' },
+    ];
+    for (const scheme of ['light', 'dark'] as const)
+      for (const [name, options] of Object.entries(VIEWPORTS)) {
+        const { context, page } = await newPage(browser, { ...options, colorScheme: scheme });
+        await signInAsAdmin(page);
+        for (const item of pages) {
+          await page.goto(item.path);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${SHOTS}/spatial-${item.name}-${scheme}-${name}.png` });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+            options.viewport!.width,
+          );
+          if (!item.first) continue;
+          // The first item's own page: a link to <list>/<uuid>, not to a tab of the list.
+          const href = await page.evaluate(
+            (prefix) =>
+              [...document.querySelectorAll<HTMLAnchorElement>('main a[href]')]
+                .map((a) => a.getAttribute('href')!)
+                .find((h) => new RegExp(`^/${prefix}[0-9a-f-]{36}`).test(h)),
+            item.first,
+          );
+          if (!href) continue;
+          await page.goto(href);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${SHOTS}/spatial-${item.name}-detail-${scheme}-${name}.png` });
+        }
+        await context.close();
+      }
+  });
+
   test('films the flight from the dashboard to the corner and back', async ({ browser }) => {
     test.setTimeout(120_000);
     const { context, page } = await newPage(browser, { viewport: { width: 1440, height: 900 } });

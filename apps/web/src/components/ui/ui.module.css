@@ -211,9 +211,21 @@
   font-size: 17px;
 }
 
-/* Tables */
+/* Tables: a glass window of their own on the page, plain inside a card. */
 .table-wrap {
   overflow-x: auto;
+  padding: 6px 16px 4px;
+  border-radius: var(--radius-window);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rims), var(--shadow-window);
+}
+.card .table-wrap {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 .table {
   width: 100%;
@@ -245,11 +257,21 @@
   color: var(--label-2);
 }
 
-/* Empty state */
+/* Empty state: a quiet glass window on the page, plain inside a card. */
 .empty {
-  padding: 40px 16px;
+  padding: 44px 20px;
   text-align: center;
   color: var(--label-2);
+  border-radius: var(--radius-window);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rims), var(--shadow-window);
+}
+.card .empty {
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 .empty strong {
   display: block;
@@ -287,6 +309,26 @@
 }
 .input:focus-visible {
   border-color: var(--blue);
+}
+/* A file field: its button looks like the panel's secondary buttons. */
+.input[type='file'] {
+  height: auto;
+  padding: 5px 6px;
+  color: var(--label-2);
+  font-size: 13px;
+}
+.input::file-selector-button {
+  height: 28px;
+  margin-right: 10px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-on-glass-strong);
+  color: var(--label);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
 }
 .field-hint {
   font-size: 12px;

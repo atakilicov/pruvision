@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { LinkSelect } from '@/components/ui/link-select';
 import Link from 'next/link';
-import { BackLink, EmptyState, PageHeader, Toolbar } from '@/components/ui/primitives';
+import { BackLink, Card, EmptyState, PageHeader, Toolbar } from '@/components/ui/primitives';
 import styles from '@/features/courses/courses.module.css';
 import { getRoom, listTerms } from '@/features/courses/queries';
 import { TimetableGrid } from '@/features/courses/timetable-grid';
@@ -57,14 +57,16 @@ export default async function RoomPage({ params, searchParams }: PageProps<'/cou
           Add slots on a course page to book the room.
         </EmptyState>
       ) : (
-        <TimetableGrid
-          slots={slots.map((s) => ({
-            ...s,
-            title: s.courseCode,
-            subtitle: s.courseTitle,
-            href: `/courses/${s.courseId}`,
-          }))}
-        />
+        <Card>
+          <TimetableGrid
+            slots={slots.map((s) => ({
+              ...s,
+              title: s.courseCode,
+              subtitle: s.courseTitle,
+              href: `/courses/${s.courseId}`,
+            }))}
+          />
+        </Card>
       )}
     </>
   );
