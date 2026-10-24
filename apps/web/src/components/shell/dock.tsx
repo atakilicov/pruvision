@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { Icon } from '../ui/icon';
 import type { Section } from './sections';
 import styles from './shell.module.css';
@@ -13,8 +14,16 @@ import styles from './shell.module.css';
  */
 export function Dock({ sections, unread }: { sections: Section[]; unread: number }) {
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  // As a tab bar on narrow screens the dock scrolls sideways: keep the current section in view.
+  useEffect(() => {
+    const bar = nav.current;
+    const current = bar?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!bar || !current || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollTo({ left: current.offsetLeft - (bar.clientWidth - current.offsetWidth) / 2 });
+  }, [pathname]);
   return (
-    <nav aria-label="Sections" className={styles.dock}>
+    <nav ref={nav} aria-label="Sections" className={styles.dock}>
       <ul className={styles.dockItems}>
         {sections.map(({ href, icon, label, exact }) => {
           const active = pathname === href || (!exact && pathname.startsWith(`${href}/`));

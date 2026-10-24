@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
-import { signInAsAdmin } from './support';
+import { registeredDevice, reportStatus, signInAsAdmin } from './support';
 
 // The spatial shell (WD-16): the one 3D Physical Master, the dock, the ornaments.
 // Besides the checks, these tests write the screenshots for design review.
@@ -144,6 +144,50 @@ test.describe('Spatial shell (WD-16)', () => {
           await page.waitForTimeout(300);
           await page.screenshot({ path: `${SHOTS}/spatial-account-${scheme}.png` });
         }
+        await context.close();
+      }
+  });
+
+  test('device pages: the device is the hero of W08 and onboarding, displays in W07', async ({
+    browser,
+    request,
+  }) => {
+    test.setTimeout(240_000);
+    const ready = await registeredDevice(request);
+    reportStatus(ready.id, { state: 'READY', configVersion: 1 });
+    const held = await registeredDevice(request);
+    reportStatus(held.id, { state: 'SAFE_HOLD', configVersion: 1 });
+
+    for (const scheme of ['light', 'dark'] as const)
+      for (const [name, options] of Object.entries(VIEWPORTS)) {
+        const { context, page } = await newPage(browser, { ...options, colorScheme: scheme });
+        const shot = async (screen: string) => {
+          await deviceReady(page);
+          await page.waitForTimeout(600);
+          await page.screenshot({ path: `${SHOTS}/spatial-${screen}-${scheme}-${name}.png` });
+        };
+        await signInAsAdmin(page);
+        await page.goto('/devices');
+        // Each row shows its display; the device link keeps the serial as its name.
+        await expect(page.getByRole('link', { name: ready.serialNumber })).toBeVisible();
+        await shot('w07');
+
+        await page.goto(`/devices/${ready.id}`);
+        const hero = page.locator('[data-device-slot="hero"]');
+        await expect(hero).toContainText('Display: ready');
+        await shot('w08');
+
+        await page.goto(`/devices/${held.id}`);
+        await expect(hero).toContainText('Safe Hold');
+        await shot('w08-safe-hold');
+
+        await page.goto('/devices/new');
+        await expect(page.getByLabel('Display: pairing code K7Q2-M9XD')).toBeVisible();
+        await shot('setup');
+
+        await page.goto(`/devices/${ready.id}/setup`);
+        await expect(page.getByRole('heading', { name: 'The device is ready' })).toBeVisible();
+        await shot('setup-ready');
         await context.close();
       }
   });

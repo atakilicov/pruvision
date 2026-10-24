@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { AutoRefresh } from '@/components/ui/auto-refresh';
 import {
   ButtonLink,
+  Card,
   EmptyState,
   LinkRow,
   Muted,
@@ -9,7 +10,10 @@ import {
   Status,
   Table,
 } from '@/components/ui/primitives';
-import { listDevices } from '@/features/devices/queries';
+import styles from '@/features/devices/devices.module.css';
+import { deviceScreen } from '@/features/devices/display/device-screens';
+import { RoundDisplay } from '@/features/devices/display/round-display';
+import { listDevices, sessionsTodayByRoom } from '@/features/devices/queries';
 import { deviceState } from '@/features/devices/state';
 import { formatSince } from '@/lib/format';
 
@@ -29,10 +33,10 @@ function DeviceStatus({
   return <Status tone="gray">{seen ? 'Not reporting' : 'Waiting for first contact'}</Status>;
 }
 
-/** W07 / UC-14, UC-15 */
+/** W07 / UC-14, UC-15: each device with its display as the panel reckons it. */
 export default async function DevicesPage() {
-  const devices = await listDevices();
   const now = new Date();
+  const [devices, sessions] = await Promise.all([listDevices(), sessionsTodayByRoom(now)]);
 
   return (
     <>
@@ -47,26 +51,45 @@ export default async function DevicesPage() {
         }
       />
       {devices.length === 0 ? (
-        <EmptyState title="No Physical Masters yet">
-          Mount a device in a classroom and power it on, then choose Register device: a short guide walks you
-          through pairing it with a room.
-        </EmptyState>
+        <Card>
+          <EmptyState title="No Physical Masters yet">
+            Mount a device in a classroom and power it on, then choose Register device: a short guide walks you
+            through pairing it with a room.
+          </EmptyState>
+        </Card>
       ) : (
-        <Table head={['Device', 'Room', 'State', 'Last contact', 'Firmware', '']}>
-          {devices.map((device) => {
-            const state = deviceState(device.state);
-            return (
-              <LinkRow key={device.id} href={`/devices/${device.id}`} title={device.serialNumber}>
-                <td>{device.roomName ?? <Muted>—</Muted>}</td>
-                <td>
-                  <DeviceStatus state={state} online={device.online} seen={device.lastSeenAt !== null} />
-                </td>
-                <td>{formatSince(device.lastSeenAt, now)}</td>
-                <td>{device.firmwareVersion ?? <Muted>—</Muted>}</td>
-              </LinkRow>
-            );
-          })}
-        </Table>
+        <Card>
+          <Table head={['Device', 'Room', 'State', 'Last contact', 'Firmware', '']}>
+            {devices.map((device) => {
+              const state = deviceState(device.state);
+              const screen = deviceScreen({
+                device,
+                now,
+                sessions: device.roomId ? sessions.get(device.roomId) : [],
+              });
+              return (
+                <LinkRow
+                  key={device.id}
+                  href={`/devices/${device.id}`}
+                  title={
+                    <span className={styles.deviceCell}>
+                      <RoundDisplay face={screen.face} className={styles.thumb} />
+                      <span>{device.serialNumber}</span>
+                    </span>
+                  }
+                >
+                  <td>{device.roomName ?? <Muted>—</Muted>}</td>
+                  <td>
+                    <DeviceStatus state={state} online={device.online} seen={device.lastSeenAt !== null} />
+                    <span className="visually-hidden"> {screen.text}</span>
+                  </td>
+                  <td>{formatSince(device.lastSeenAt, now)}</td>
+                  <td>{device.firmwareVersion ?? <Muted>—</Muted>}</td>
+                </LinkRow>
+              );
+            })}
+          </Table>
+        </Card>
       )}
     </>
   );

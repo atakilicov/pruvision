@@ -28,7 +28,7 @@ export type DisplayIcon = keyof typeof ICONS;
 export interface Glyph {
   icon: DisplayIcon;
   weight: 'bold' | 'fill';
-  tone: DisplayTone | 'white';
+  tone: DisplayTone | 'white' | 'black';
 }
 
 /** The ring along the edge: what the device is doing (spec §1). */
@@ -41,13 +41,27 @@ export type Ring =
   /** Busy: a short arc turning; white on a neutral track, or a tone on its own track. */
   | { kind: 'spinner'; tone: DisplayTone | 'white' };
 
+/** The windows of a session as dots along the ring; `outlined` marks the next one (screen 11). */
+export interface WindowDots {
+  count: number;
+  current: number;
+  outlined?: boolean;
+}
+
 export type DisplayFace =
   /** Template A: a symbol in a disc, with up to four short lines. */
   | {
       template: 'symbol';
       ring: Ring;
       crown?: string;
-      disc: { tone: DisplayTone | 'busy'; glyph: Glyph; breathing?: boolean; ripple?: boolean };
+      disc: {
+        tone: DisplayTone | 'busy';
+        glyph: Glyph;
+        breathing?: boolean;
+        ripple?: boolean;
+        /** The orange cloud-slash badge: no server connection (spec §6.1). */
+        offline?: boolean;
+      };
       title?: string;
       sub?: string;
       caption?: string;
@@ -61,9 +75,10 @@ export type DisplayFace =
       number: string;
       title?: string;
       caption?: string;
+      windows?: WindowDots;
     }
   /** Template C: the pairing code in two groups of four. */
-  | { template: 'pairing'; ring: Ring; code: string; caption?: string }
+  | { template: 'pairing'; ring: Ring; label: string; code: string; caption?: string }
   /** Screen 09: a verification window on air. */
   | {
       template: 'window';
@@ -73,8 +88,10 @@ export type DisplayFace =
       code: string;
       title?: string;
       instructor?: string;
-      windows: { count: number; current: number };
-    };
+      windows: WindowDots;
+    }
+  /** Screen 15c: the whole face turns white with a waving hand, alternating with `base` at 1 Hz. */
+  | { template: 'identify'; serial: string; base: DisplayFace };
 
 /** A face and the same information as text, for the page (the canvas is decorative). */
 export interface DisplayScreen {

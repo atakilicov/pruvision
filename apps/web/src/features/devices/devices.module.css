@@ -1,31 +1,3 @@
-/* A 2.13" E-Ink display preview, as in mock-up W08. */
-.eink {
-  max-width: 300px;
-  aspect-ratio: 250 / 122;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  border-radius: 6px;
-  border: 6px solid #2c2c2e;
-  background: #ecebe6;
-  color: #111;
-  font-family: var(--font);
-  margin-bottom: 12px;
-}
-.einkRow {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-}
-.einkBig {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.einkSmall {
-  font-size: 11px;
-}
 .alerts {
   list-style: none;
 }
@@ -41,11 +13,6 @@
 .alerts li:first-child {
   border-top: 0;
 }
-.einkCode {
-  font-size: 26px;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-}
 .explain {
   margin: 10px 0;
   font-size: 13px;
@@ -58,13 +25,62 @@
   gap: 8px;
 }
 
-/* Onboarding wizard (UC-14) */
+/* W08: the device as the page's hero beside its status */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(260px, 400px) minmax(0, 1fr);
+  gap: 18px 28px;
+  align-items: start;
+  margin-bottom: 22px;
+}
+.heroDevice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.heroSlot {
+  max-width: 400px;
+}
+.heroNote {
+  max-width: 330px;
+  margin-top: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* W07: each row's display */
+.deviceCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.thumb {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--glass-thick),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+/* Onboarding wizard (UC-14): the device beside the steps */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(240px, 360px) minmax(0, 620px);
+  gap: 18px 28px;
+  align-items: start;
+}
+.setupDevice {
+  max-width: 360px;
+}
 .wizard {
-  max-width: 620px;
-  background: var(--surface);
-  border: 0.5px solid var(--separator);
-  border-radius: var(--radius-card);
-  padding: 20px 22px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rims), var(--shadow-window);
+  border-radius: var(--radius-window);
+  padding: 22px 24px;
 }
 .wizard h2 {
   font-size: 17px;
@@ -194,4 +210,19 @@
   display: inline-block;
   max-width: 220px;
   word-break: break-all;
+}
+
+@media (max-width: 900px) {
+  .hero,
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heroDevice,
+  .setupDevice {
+    justify-self: center;
+  }
+  .heroSlot,
+  .setupDevice {
+    width: min(300px, 100%);
+  }
 }

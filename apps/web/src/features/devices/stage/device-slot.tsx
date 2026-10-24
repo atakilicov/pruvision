@@ -32,9 +32,12 @@ export function DeviceSlot({
 
   const classes = [styles.slot, styles[variant], className].filter(Boolean).join(' ');
   if (variant === 'hero') {
+    // Named by what its display shows, e.g. "Display: pairing code K7Q2-M9XD".
     return (
-      <figure ref={element} data-device-slot={variant} className={classes}>
-        <figcaption className="visually-hidden">{(screen ?? stage.screen).text}</figcaption>
+      <figure ref={element} data-device-slot={variant} className={classes} aria-labelledby={`${id}-screen`}>
+        <figcaption id={`${id}-screen`} className="visually-hidden">
+          {(screen ?? stage.screen).text}
+        </figcaption>
       </figure>
     );
   }

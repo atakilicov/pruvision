@@ -1,4 +1,4 @@
-import { ICONS, type DisplayFace, type DisplayTone, type Glyph, type Ring } from './faces';
+import { ICONS, type DisplayFace, type DisplayTone, type Glyph, type Ring, type WindowDots } from './faces';
 import { FAMILY } from './fonts';
 
 // Paints a DisplayFace the way the GC9A01 panel shows it, in its own 240 × 240
@@ -64,6 +64,7 @@ const SLOTS = {
   'w.code': [120, 182, 'course'],
   'w.title': [152, 180, 'crown'],
   'w.instr': [172, 150, 'caption'],
+  'i.serial': [166, 170, 'title'],
 } as const satisfies Record<string, readonly [number, number, FontToken]>;
 
 type Slot = keyof typeof SLOTS;
@@ -80,6 +81,7 @@ export interface DrawOptions {
 
 /** Whether the face changes over time (then it is redrawn every frame while motion is on). */
 export function faceMoves(face: DisplayFace): boolean {
+  if (face.template === 'identify') return true;
   return (
     face.ring.kind === 'spinner' ||
     (face.template === 'symbol' && Boolean(face.disc.breathing || face.disc.ripple))
@@ -92,10 +94,25 @@ export function drawFace(ctx: Ctx, face: DisplayFace, { time = 0, motion = true,
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, SIZE, SIZE);
+  const t = motion ? time : 0;
+  // Identify: white for half of every second, the normal screen in between; still, the white face stays.
+  if (face.template === 'identify') {
+    if (!motion || t % 1000 < 500) {
+      ctx.fillStyle = '#fff';
+      if (square) ctx.fillRect(0, 0, SIZE, SIZE);
+      else circle(ctx, C, C, C);
+      glyph(ctx, { icon: 'hand-waving', weight: 'bold', tone: 'black' }, 64, C, 100);
+      text(ctx, 'i.serial', face.serial, '#000');
+      ctx.restore();
+      return;
+    }
+    ctx.restore();
+    drawFace(ctx, face.base, { time, motion, square });
+    return;
+  }
   ctx.fillStyle = '#000';
   if (square) ctx.fillRect(0, 0, SIZE, SIZE);
   else circle(ctx, C, C, C);
-  const t = motion ? time : 0;
 
   ring(ctx, face.ring, t);
   switch (face.template) {
@@ -112,9 +129,10 @@ export function drawFace(ctx: Ctx, face: DisplayFace, { time = 0, motion = true,
       text(ctx, 'b.number', face.number, COLOR.text, { shrink: true });
       if (face.title) text(ctx, 'b.title', face.title);
       if (face.caption) text(ctx, 'b.caption', face.caption, COLOR.muted);
+      if (face.windows) arcDots(ctx, face.windows, ringTone(face.ring));
       break;
     case 'pairing':
-      text(ctx, 'c.label', 'Pairing code', COLOR.indigo);
+      text(ctx, 'c.label', face.label, COLOR.indigo);
       text(ctx, 'c.code1', face.code.slice(0, 4));
       text(ctx, 'c.code2', face.code.slice(4, 8));
       if (face.caption) text(ctx, 'c.caption', face.caption, COLOR.muted);
@@ -126,14 +144,14 @@ export function drawFace(ctx: Ctx, face: DisplayFace, { time = 0, motion = true,
       text(ctx, 'w.code', face.code, COLOR.text, { fallbackPx: 26 });
       if (face.title) text(ctx, 'w.title', face.title);
       if (face.instructor) text(ctx, 'w.instr', face.instructor, COLOR.muted);
-      arcDots(ctx, face.windows.count, face.windows.current, face.ring.kind === 'none' ? 'blue' : ringTone(face.ring));
+      arcDots(ctx, face.windows, ringTone(face.ring));
       break;
   }
   ctx.restore();
 }
 
-function ringTone(r: Exclude<Ring, { kind: 'none' }>): DisplayTone {
-  return r.tone === 'white' ? 'blue' : r.tone;
+function ringTone(r: Ring): DisplayTone {
+  return r.kind === 'none' || r.tone === 'white' ? 'blue' : r.tone;
 }
 
 function circle(ctx: Ctx, x: number, y: number, r: number) {
@@ -199,6 +217,14 @@ function disc(
   circle(ctx, C, y, 36);
   ctx.globalAlpha = 1;
   glyph(ctx, d.glyph, 40, C, y);
+  if (d.offline) {
+    // A black cut-out ring around an orange disc with the black cloud-slash (spec §6.1).
+    ctx.fillStyle = '#000';
+    circle(ctx, C + 26, y - 26, 19);
+    ctx.fillStyle = COLOR.orange;
+    circle(ctx, C + 26, y - 26, 16);
+    glyph(ctx, { icon: 'cloud-slash', weight: 'bold', tone: 'black' }, 20, C + 26, y - 26);
+  }
 }
 
 /** Vertical position of a baseline that centres the font's line box on `y`, like the CSS mock-ups. */
@@ -209,7 +235,7 @@ function baseline(ctx: Ctx, y: number) {
 
 function glyph(ctx: Ctx, g: Glyph, px: number, x: number, y: number) {
   ctx.font = `${px}px "${g.weight === 'fill' ? FAMILY.iconFill : FAMILY.iconBold}"`;
-  ctx.fillStyle = g.tone === 'white' ? COLOR.text : COLOR[g.tone];
+  ctx.fillStyle = g.tone === 'white' ? COLOR.text : g.tone === 'black' ? '#000' : COLOR[g.tone];
   ctx.textAlign = 'center';
   ctx.fillText(String.fromCodePoint(ICONS[g.icon]), x, baseline(ctx, y));
 }
@@ -270,12 +296,24 @@ function crownRow(ctx: Ctx, y: number, crown: { glyph?: Glyph; text?: string }) 
   }
 }
 
-/** Screen 09's windows as dots inside the ring, window 1 on the left (firmware add_arc_dots). */
-function arcDots(ctx: Ctx, count: number, current: number, tone: DisplayTone) {
+/**
+ * The windows as dots inside the ring, window 1 on the left (firmware add_arc_dots):
+ * the current one larger in the ring's colour (outlined when it is the next one),
+ * done ones grey, later ones faint.
+ */
+function arcDots(ctx: Ctx, { count, current, outlined }: WindowDots, tone: DisplayTone) {
   for (let i = 1; i <= count; i++) {
     const deg = 90 + ((count + 1) / 2 - i) * 13;
     const x = C + 98 * Math.cos((deg * Math.PI) / 180);
     const y = C + 98 * Math.sin((deg * Math.PI) / 180);
+    if (i === current && outlined) {
+      ctx.strokeStyle = COLOR[tone];
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
     ctx.fillStyle = i === current ? COLOR[tone] : i < current ? COLOR.muted : COLOR.faint;
     circle(ctx, x, y, i === current ? 6 : 4);
   }

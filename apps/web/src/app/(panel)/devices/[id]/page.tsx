@@ -28,8 +28,8 @@ import {
 } from '@/features/devices/device-actions';
 import { ConfigForm, DecommissionDialog, RoomForm } from '@/features/devices/device-forms';
 import styles from '@/features/devices/devices.module.css';
-import { DisplayPreview } from '@/features/devices/display-preview';
-import { freeRooms, getDevice, listCommands } from '@/features/devices/queries';
+import { deviceDisplay, freeRooms, getDevice, listCommands } from '@/features/devices/queries';
+import { DeviceSlot } from '@/features/devices/stage/device-slot';
 import {
   ALERTS,
   COMMANDS,
@@ -46,13 +46,17 @@ const IDENTIFY_HINT = 'The display flashes white for 30 seconds and the LED blin
 
 const DAY_MS = 86_400_000;
 
-/** W08 / UC-15: live state, display, alerts, configuration, room, commands and certificate of one device. */
+/**
+ * W08 / UC-15: the device itself as the page's hero, its display as the panel
+ * reckons it, then live state, alerts, configuration, room, commands and certificate.
+ */
 export default async function DevicePage({ params }: PageProps<'/devices/[id]'>) {
   const { id } = await params;
   const device = await getDevice(id);
-  const [rooms, commands] = await Promise.all([freeRooms(device.roomId), listCommands(id)]);
-  const state = deviceState(device.state);
   const now = new Date();
+  const [rooms, commands] = await Promise.all([freeRooms(device.roomId), listCommands(id)]);
+  const display = await deviceDisplay(device, commands, now);
+  const state = deviceState(device.state);
   const config = device.config;
   const configApplied = config !== null && config.reportedVersion === config.desiredVersion;
   const certificateDays = device.certificate
@@ -138,7 +142,22 @@ export default async function DevicePage({ params }: PageProps<'/devices/[id]'>)
         </Note>
       )}
 
-      <Grid>
+      <div className={styles.hero}>
+        <div className={styles.heroDevice}>
+          <DeviceSlot variant="hero" screen={display} className={styles.heroSlot} />
+          <p className={styles.heroNote}>
+            <Muted>
+              The display as the panel reckons it from the reported state and the room’s schedule; the device
+              does not send its screen.
+            </Muted>
+          </p>
+          <p className={styles.heroNote}>
+            <Muted>
+              Not sure which device this is? <b>Find device</b> makes its display flash white for 30 seconds
+              and its LED blink.
+            </Muted>
+          </p>
+        </div>
         <Card title="Status">
           <Rows
             items={[
@@ -195,16 +214,9 @@ export default async function DevicePage({ params }: PageProps<'/devices/[id]'>)
             </p>
           )}
         </Card>
-        <Card title="Display now">
-          <DisplayPreview room={device.roomName ?? '—'} state={device.state} serial={device.serialNumber} />
-          <Muted>Derived from the reported state; the device does not send its screen.</Muted>
-          <p className={styles.explain}>
-            <Muted>
-              Not sure which device this is? <b>Find device</b> makes its display flash white for 30 seconds
-              and its LED blink.
-            </Muted>
-          </p>
-        </Card>
+      </div>
+
+      <Grid>
         <Card title="Open alerts">
           {device.openAlerts.length === 0 ? (
             <Muted>No open alerts. Alerts close by themselves when the device recovers.</Muted>
