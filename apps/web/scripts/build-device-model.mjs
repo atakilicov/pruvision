@@ -9,7 +9,7 @@
 // Needs openscad (OPENSCAD=…, default `openscad`) and python3.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENCLOSURE = resolve(WEB, '../../hardware/enclosure');
 const SCAD = join(ENCLOSURE, 'pruvision_enclosure.scad');
+const BRAND = resolve(WEB, '../../brand');
 const OUT = join(WEB, 'public/models');
 const OPENSCAD = process.env.OPENSCAD ?? 'openscad';
 
@@ -420,6 +421,11 @@ async function main() {
     };
     writeFileSync(layoutFile, `${JSON.stringify(layout, null, 2)}\n`);
     console.log(`physical-master.glb: ${(glb.length / 1024).toFixed(0)} KB`);
+
+    // The starting screen (01) draws the brand like the firmware does (main/pv_brand.c).
+    mkdirSync(join(OUT, 'brand'), { recursive: true });
+    for (const name of ['pruvision-mark.svg', 'pruvision-wordmark.svg'])
+      copyFileSync(join(BRAND, name), join(OUT, 'brand', name));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

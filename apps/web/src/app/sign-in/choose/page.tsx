@@ -3,11 +3,12 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { BrandMark } from '@/components/ui/brand';
+import { BrandLockup } from '@/components/ui/brand';
 import { Icon } from '@/components/ui/icon';
 import { Tile } from '@/components/ui/primitives';
 import { chooseContext } from '@/features/auth/actions';
 import styles from '@/features/auth/auth.module.css';
+import { DeviceSlot } from '@/features/devices/stage/device-slot';
 import { SELECTION_COOKIE } from '@/lib/session/tokens';
 
 export const metadata: Metadata = { title: 'Choose institution' };
@@ -26,8 +27,9 @@ export default async function ChooseContextPage() {
 
   return (
     <main className={styles.screen}>
+      <DeviceSlot variant="hero" className={styles.device} />
       <div className={styles.panel}>
-        <BrandMark height={48} className={styles.mark} />
+        <BrandLockup height={20} className={styles.lockup} />
         <h1 className={styles.title}>Choose where to work</h1>
         <p className={styles.subtitle}>Your account belongs to more than one institution.</p>
         <div className={styles.choices}>
@@ -42,9 +44,9 @@ export default async function ChooseContextPage() {
                   icon={context.scope === 'PLATFORM' ? 'cpu' : 'building'}
                   tone={context.scope === 'PLATFORM' ? 'indigo' : 'blue'}
                 />
-                <div>
+                <div className={styles.choiceText}>
                   <b>{context.institutionName ?? 'PRUVISION platform'}</b>
-                  <span>
+                  <span className={styles.choiceRoles}>
                     {context.scope === 'PLATFORM'
                       ? 'Platform administration'
                       : context.roles.map((role) => ROLE_NAMES[role]).join(', ')}

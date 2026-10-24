@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import { Bar, Card, Grid, Kpi, Kpis, Muted, PageHeader, Rows, Table } from '@/components/ui/primitives';
+import { HeroStage } from '@/components/shell/hero-stage';
+import { Bar, Card, Grid, Kpi, Muted, Rows, Table } from '@/components/ui/primitives';
+import { fleetScreen } from '@/features/devices/display/faces';
 import { DEVICE_STATES } from '@/features/devices/state';
 import { overview } from '@/features/platform/queries';
 import { formatNumber, formatSince } from '@/lib/format';
@@ -8,38 +10,53 @@ export const metadata: Metadata = { title: 'Platform overview' };
 
 const COMPONENT = { OK: 'Operational', DOWN: 'Down', DISABLED: 'Not configured' } as const;
 
-/** P01 / UC-18 steps 1–2: service health and the fleet, without any attendance content. */
+/** P01 / UC-18 steps 1–2: the whole fleet's device amid service health, without any attendance content. */
 export default async function PlatformOverviewPage() {
   const { health, fleet } = await overview();
   const now = new Date();
   const states = Object.entries(fleet.totals.byState).sort((a, b) => b[1] - a[1]);
   return (
     <>
-      <PageHeader title="Platform overview" subtitle="All institutions · no personal data" />
-      <Kpis>
-        <Kpi
-          label="API"
-          value={health.status === 'OK' ? 'Operational' : 'Degraded'}
-          note={`up ${Math.round(health.uptimeSeconds / 3600)} h`}
-        />
-        <Kpi
-          label="MQTT broker"
-          value={COMPONENT[health.mqtt.status]}
-          note={`${formatNumber(health.devices.online)} devices online`}
-        />
-        <Kpi
-          label="Database"
-          value={COMPONENT[health.database.status]}
-          note={
-            health.database.latencyMs === null ? 'no answer' : `${health.database.latencyMs} ms round trip`
-          }
-        />
-        <Kpi
-          label="Institutions"
-          value={formatNumber(health.institutions.total)}
-          note={`${health.institutions.active} active`}
-        />
-      </Kpis>
+      <HeroStage
+        title="Platform overview"
+        subtitle="All institutions · no personal data"
+        screen={fleetScreen({
+          total: fleet.totals.total,
+          online: fleet.totals.online,
+          safeHold: fleet.totals.byState.SAFE_HOLD ?? 0,
+          institutions: fleet.institutions.length,
+        })}
+        left={
+          <>
+            <Kpi
+              label="API"
+              value={health.status === 'OK' ? 'Operational' : 'Degraded'}
+              note={`up ${Math.round(health.uptimeSeconds / 3600)} h`}
+            />
+            <Kpi
+              label="MQTT broker"
+              value={COMPONENT[health.mqtt.status]}
+              note={`${formatNumber(health.devices.online)} devices online`}
+            />
+          </>
+        }
+        right={
+          <>
+            <Kpi
+              label="Database"
+              value={COMPONENT[health.database.status]}
+              note={
+                health.database.latencyMs === null ? 'no answer' : `${health.database.latencyMs} ms round trip`
+              }
+            />
+            <Kpi
+              label="Institutions"
+              value={formatNumber(health.institutions.total)}
+              note={`${health.institutions.active} active`}
+            />
+          </>
+        }
+      />
       <Grid>
         <Card title="Device fleet by state">
           {states.length === 0 ? (

@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rubberBand, Spring } from '@/lib/motion/spring';
 import { drawFace, faceMoves } from '../display/draw';
 import type { DisplayFace } from '../display/faces';
-import { loadDisplayFonts } from '../display/fonts';
+import { loadDisplayAssets } from '../display/assets';
 import { DEVICE_LAYOUT } from './layout';
 import { buildDevice, placeCamera, REST_POSE, studioEnvironment, type DeviceModel } from './scene';
 
@@ -88,7 +88,7 @@ function Device({ face, lively, motion, dark, pose, onReady }: DeviceCanvasProps
 
   useEffect(() => {
     let alive = true;
-    loadDisplayFonts().then(() => alive && setFonts(true));
+    loadDisplayAssets().then(() => alive && setFonts(true));
     return () => {
       alive = false;
     };

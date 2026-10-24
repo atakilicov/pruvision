@@ -49,6 +49,7 @@ export interface WindowDots {
 }
 
 export type DisplayFace =
+  | BootFace
   /** Template A: a symbol in a disc, with up to four short lines. */
   | {
       template: 'symbol';
@@ -92,6 +93,9 @@ export type DisplayFace =
     }
   /** Screen 15c: the whole face turns white with a waving hand, alternating with `base` at 1 Hz. */
   | { template: 'identify'; serial: string; base: DisplayFace };
+
+/** Screen 01: the PRUVISION mark and wordmark while the device starts. */
+export type BootFace = { template: 'boot'; ring: Ring; version?: string };
 
 /** A face and the same information as text, for the page (the canvas is decorative). */
 export interface DisplayScreen {
@@ -184,3 +188,9 @@ export function fleetScreen(f: FleetFigures): DisplayScreen {
     text: `${f.online} of ${f.total} Physical Masters online${details ? ` (${details})` : ''}.${caption ? ` ${caption}.` : ''}`,
   };
 }
+
+/** The starting screen (01) with its white spinner: the panel's sign-in shows the device starting. */
+export const BOOT_SCREEN: DisplayScreen = {
+  face: { template: 'boot', ring: { kind: 'spinner', tone: 'white' } },
+  text: 'A Physical Master starting up, the PRUVISION mark on its round display.',
+};

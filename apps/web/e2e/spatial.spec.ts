@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
-import { registeredDevice, reportStatus, signInAsAdmin } from './support';
+import { registeredDevice, reportStatus, signIn, signInAsAdmin } from './support';
 
 // The spatial shell (WD-16): the one 3D Physical Master, the dock, the ornaments.
 // Besides the checks, these tests write the screenshots for design review.
@@ -107,7 +107,11 @@ test.describe('Spatial shell (WD-16)', () => {
     await page.exposeFunction('noteAnchor', (anchor: string) => anchors.add(anchor));
     await page.evaluate(() => {
       const stage = document.querySelector('[data-anchor]')!;
-      new MutationObserver(() => (window as unknown as { noteAnchor(a: string): void }).noteAnchor(stage.getAttribute('data-anchor') ?? '')).observe(stage, {
+      new MutationObserver(() =>
+        (window as unknown as { noteAnchor(a: string): void }).noteAnchor(
+          stage.getAttribute('data-anchor') ?? '',
+        ),
+      ).observe(stage, {
         attributes: true,
         attributeFilter: ['data-anchor'],
       });
@@ -239,6 +243,92 @@ test.describe('Spatial shell (WD-16)', () => {
       }
   });
 
+  test('sign-in and the platform console in light and dark, desktop and mobile', async ({ browser }) => {
+    test.setTimeout(420_000);
+    const platformPages = [
+      ['platform', '/platform'],
+      ['institutions', '/platform/institutions'],
+      ['admins', '/platform/admins'],
+      ['settings', '/platform/settings'],
+      ['platform-audit', '/platform/audit'],
+    ];
+    for (const scheme of ['light', 'dark'] as const)
+      for (const [name, options] of Object.entries(VIEWPORTS)) {
+        const { context, page } = await newPage(browser, { ...options, colorScheme: scheme });
+        await page.goto('/sign-in');
+        // The device starts up beside the sign-in window.
+        await expect(page.locator('[data-device-slot="hero"]')).toContainText('starting up');
+        await deviceReady(page);
+        await page.waitForTimeout(600);
+        await page.screenshot({ path: `${SHOTS}/spatial-sign-in-${scheme}-${name}.png` });
+
+        // The institution chooser as an account with two contexts sees it (only rendered here).
+        await context.addCookies([
+          {
+            name: 'pv_sel',
+            value: encodeURIComponent(
+              JSON.stringify({
+                selectionToken: 'review',
+                contexts: [
+                  {
+                    scope: 'INSTITUTION',
+                    institutionId: 'a',
+                    institutionName: 'Demo Üniversitesi',
+                    roles: ['INSTITUTION_ADMIN'],
+                    platformRoles: [],
+                  },
+                  {
+                    scope: 'INSTITUTION',
+                    institutionId: 'b',
+                    institutionName: 'Anadolu Kampüsü',
+                    roles: ['INSTITUTION_ADMIN', 'INSTRUCTOR'],
+                    platformRoles: [],
+                  },
+                  {
+                    scope: 'PLATFORM',
+                    institutionId: null,
+                    institutionName: null,
+                    roles: [],
+                    platformRoles: ['SUPERADMIN'],
+                  },
+                ],
+              }),
+            ),
+            url: test.info().project.use.baseURL!,
+          },
+        ]);
+        await page.goto('/sign-in/choose');
+        await expect(page.getByRole('heading', { name: 'Choose where to work' })).toBeVisible();
+        await deviceReady(page);
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${SHOTS}/spatial-choose-${scheme}-${name}.png` });
+        await context.clearCookies();
+
+        await signIn(page, 'superadmin@pruvision.local');
+        await expect(page).toHaveURL(/\/platform$/);
+        for (const [screen, path] of platformPages) {
+          await page.goto(path);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await deviceReady(page);
+          await page.waitForTimeout(500);
+          await page.screenshot({ path: `${SHOTS}/spatial-${screen}-${scheme}-${name}.png` });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+            options.viewport!.width,
+          );
+        }
+        // Firmware & fleet is the System Admin's.
+        await context.clearCookies();
+        await signIn(page, 'sysadmin@pruvision.local');
+        await expect(page).toHaveURL(/\/platform$/);
+        await page.goto('/platform/firmware');
+        await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible();
+        await deviceReady(page);
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/spatial-firmware-${scheme}-${name}.png` });
+        await context.close();
+      }
+  });
+
   test('films the flight from the dashboard to the corner and back', async ({ browser }) => {
     test.setTimeout(120_000);
     const { context, page } = await newPage(browser, { viewport: { width: 1440, height: 900 } });
@@ -268,10 +358,14 @@ test.describe('Spatial shell (WD-16)', () => {
         frames.push({ label: `${label} · ${shot.at} ms · ${shot.anchor}`, data: shot.data });
       }
     };
-    await film('Dashboard → Users & roles', () => dock(page).getByRole('link', { name: 'Users & roles' }).click());
+    await film('Dashboard → Users & roles', () =>
+      dock(page).getByRole('link', { name: 'Users & roles' }).click(),
+    );
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Users & roles');
     await page.waitForTimeout(500);
-    await film('Users & roles → Dashboard', () => dock(page).getByRole('link', { name: 'Dashboard' }).click());
+    await film('Users & roles → Dashboard', () =>
+      dock(page).getByRole('link', { name: 'Dashboard' }).click(),
+    );
     await context.close();
 
     const sheet = await browser.newPage({ viewport: { width: 1476, height: 900 } });

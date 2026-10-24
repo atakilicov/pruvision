@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { drawFace, faceMoves } from './draw';
 import type { DisplayFace } from './faces';
-import { loadDisplayFonts } from './fonts';
+import { loadDisplayAssets } from './assets';
 
 /**
  * A Physical Master's round display in 2D, drawn by the same code as the 3D
@@ -32,7 +32,7 @@ export function RoundDisplay({ face, className }: { face: DisplayFace; className
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(draw);
     });
-    loadDisplayFonts().then(() => {
+    loadDisplayAssets().then(() => {
       if (!alive) return;
       draw(performance.now());
       resized.observe(element);

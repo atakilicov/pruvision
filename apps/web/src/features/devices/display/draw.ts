@@ -1,5 +1,5 @@
 import { ICONS, type DisplayFace, type DisplayTone, type Glyph, type Ring, type WindowDots } from './faces';
-import { FAMILY } from './fonts';
+import { BRAND, FAMILY } from './assets';
 
 // Paints a DisplayFace the way the GC9A01 panel shows it, in its own 240 × 240
 // pixel space (firmware/design/round-ui-spec.md and tools/build.py are the source
@@ -65,6 +65,7 @@ const SLOTS = {
   'w.title': [152, 180, 'crown'],
   'w.instr': [172, 150, 'caption'],
   'i.serial': [166, 170, 'title'],
+  'boot.version': [166, 140, 'caption'],
 } as const satisfies Record<string, readonly [number, number, FontToken]>;
 
 type Slot = keyof typeof SLOTS;
@@ -116,6 +117,15 @@ export function drawFace(ctx: Ctx, face: DisplayFace, { time = 0, motion = true,
 
   ring(ctx, face.ring, t);
   switch (face.template) {
+    case 'boot':
+      // The mark 64 px at (120, 90), its floor at 35 %; the wordmark 16 px high at y 142 (spec §6.3).
+      if (BRAND.mark) ctx.drawImage(BRAND.mark, C - 32, 90 - 32, 64, 64);
+      if (BRAND.word) {
+        const width = (16 * BRAND.word.width) / BRAND.word.height;
+        ctx.drawImage(BRAND.word, C - width / 2, 142 - 8, width, 16);
+      }
+      if (face.version) text(ctx, 'boot.version', face.version, COLOR.muted);
+      break;
     case 'symbol':
       if (face.crown) text(ctx, 'a.crown', face.crown);
       disc(ctx, face.disc, t, motion);

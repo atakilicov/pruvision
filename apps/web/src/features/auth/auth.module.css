@@ -1,29 +1,36 @@
+/* W01 and the institution chooser: the device starting up beside a glass window. */
 .screen {
   min-height: 100dvh;
   display: grid;
-  place-items: center;
-  padding: 24px 16px;
+  grid-template-columns: minmax(260px, 460px) minmax(0, 380px);
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: 16px 56px;
+  padding: 40px 24px;
+}
+.device {
+  width: 100%;
 }
 .panel {
   width: 100%;
-  max-width: 360px;
-  background: var(--surface);
-  border-radius: 18px;
-  padding: 32px 28px 26px;
-  box-shadow: var(--shadow-card);
+  padding: 30px 28px 26px;
+  border-radius: var(--radius-window);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rims), var(--shadow-window);
 }
-.mark {
-  margin: 0 auto 16px;
+.lockup {
+  color: var(--label);
+  margin-bottom: 22px;
 }
 .title {
-  text-align: center;
-  font-size: 22px;
+  font-size: 28px;
 }
 .subtitle {
-  text-align: center;
   color: var(--label-2);
-  font-size: 13px;
-  margin: 4px 0 22px;
+  font-size: 14px;
+  margin: 6px 0 24px;
 }
 .choices {
   display: flex;
@@ -36,25 +43,31 @@
   align-items: center;
   gap: 12px;
   padding: 11px 12px;
-  border: 0.5px solid var(--separator);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  border: 0;
+  border-radius: 16px;
+  background: var(--fill-on-glass);
   text-align: left;
   cursor: pointer;
+  transition: background-color 140ms ease;
 }
 .choice:hover {
-  background: var(--fill);
+  background: var(--fill-on-glass-strong);
 }
-.choice b {
+.choice:focus-visible {
+  border-radius: 16px;
+}
+.choiceText {
+  flex: 1;
+  min-width: 0;
+}
+.choiceText b {
   display: block;
   font-weight: 600;
 }
-.choice span {
+/* Its own class, not `.choice span`: that one also coloured the tile's icon grey. */
+.choiceRoles {
   font-size: 12.5px;
   color: var(--label-2);
-}
-.choice > div {
-  flex: 1;
 }
 .back {
   display: block;
@@ -62,4 +75,18 @@
   text-align: center;
   font-size: 13px;
   color: var(--blue);
+}
+
+/* Narrow: the device above the window, smaller. */
+@media (max-width: 760px) {
+  .screen {
+    grid-template-columns: minmax(0, 400px);
+    align-content: start;
+    gap: 4px;
+    padding: 20px 16px 32px;
+  }
+  .device {
+    width: min(260px, 72vw);
+    justify-self: center;
+  }
 }
