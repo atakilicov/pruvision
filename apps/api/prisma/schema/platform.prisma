@@ -1,0 +1,52 @@
+// Module: platform (firmware releases, OTA roll-outs, platform settings)
+
+enum RolloutTargetStatus {
+  PENDING
+  DOWNLOADING
+  SUCCEEDED
+  ROLLED_BACK
+  FAILED
+}
+
+model FirmwareRelease {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  version          String   @unique
+  sha256           String
+  signature        String
+  storageKey       String
+  notes            String?
+  uploadedByUserId String   @db.Uuid
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  rollouts FirmwareRollout[]
+}
+
+model FirmwareRollout {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  releaseId       String   @db.Uuid
+  createdByUserId String   @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  release FirmwareRelease @relation(fields: [releaseId], references: [id])
+  targets RolloutTarget[]
+}
+
+model RolloutTarget {
+  rolloutId String              @db.Uuid
+  /// devices.PhysicalMaster
+  deviceId  String              @db.Uuid
+  status    RolloutTargetStatus @default(PENDING)
+  error     String?
+  updatedAt DateTime            @updatedAt @db.Timestamptz(3)
+
+  rollout FirmwareRollout @relation(fields: [rolloutId], references: [id], onDelete: Cascade)
+
+  @@id([rolloutId, deviceId])
+}
+
+model PlatformSetting {
+  key             String   @id
+  value           Json
+  updatedByUserId String?  @db.Uuid
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+}

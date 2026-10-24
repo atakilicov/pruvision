@@ -1,0 +1,14 @@
+// Shared: transactional outbox for domain events (AD-05)
+
+model OutboxEvent {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  type          String
+  payload       Json
+  institutionId String?   @db.Uuid
+  occurredAt    DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt   DateTime? @db.Timestamptz(3)
+  attempts      Int       @default(0)
+  lastError     String?
+
+  @@index([publishedAt, occurredAt])
+}

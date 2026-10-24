@@ -1,0 +1,31 @@
+@startuml Fig11_SM_Attendance_Record
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+
+state "Pending" as PENDING
+PENDING : entry / collect evidence for verification windows
+state "Verified" as VERIFIED
+state "Review Required" as REVIEW_REQUIRED
+REVIEW_REQUIRED : entry / notify instructor
+state "Manually Approved" as MANUALLY_APPROVED
+MANUALLY_APPROVED : entry / write audit entry
+state "Rejected" as REJECTED
+REJECTED : entry / write audit entry
+
+[*] --> PENDING : session started [student enrolled]
+PENDING --> VERIFIED : evidence evaluated [validEvidence >= requiredCount]
+PENDING --> REVIEW_REQUIRED : evidence evaluated [validEvidence < requiredCount]
+REVIEW_REQUIRED --> VERIFIED : late valid evidence synchronized [threshold satisfied]
+REVIEW_REQUIRED --> MANUALLY_APPROVED : instructor approves / record AttendanceReview
+REVIEW_REQUIRED --> REJECTED : instructor rejects / record AttendanceReview
+VERIFIED --> [*] : attendance period closed
+MANUALLY_APPROVED --> [*] : attendance period closed
+REJECTED --> [*] : attendance period closed
+@enduml

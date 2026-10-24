@@ -1,0 +1,34 @@
+@startuml 02_UseCase_Institution_Admin
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+left to right direction
+
+actor "Institution Admin" as InstitutionAdmin
+actor "External Information System" as ExternalIS
+rectangle "PRUVISION Platform" {
+  usecase "UC-01\nAuthenticate User" as UC01
+  usecase "UC-11\nManage Institutional Users and Roles" as UC11
+  usecase "UC-12\nManage Courses, Rooms and Timetables" as UC12
+  usecase "UC-13\nImport and Synchronize Institutional Data" as UC13
+  usecase "UC-14\nRegister and Assign Physical Master" as UC14
+  usecase "UC-15\nConfigure and Monitor Physical Master" as UC15
+  usecase "UC-16\nConfigure Default Attendance Policies" as UC16
+  usecase "UC-17\nManage Institutional Reports and Data Retention" as UC17
+}
+InstitutionAdmin -- UC01
+InstitutionAdmin -- UC11
+InstitutionAdmin -- UC12
+InstitutionAdmin -- UC13
+InstitutionAdmin -- UC14
+InstitutionAdmin -- UC15
+InstitutionAdmin -- UC16
+InstitutionAdmin -- UC17
+ExternalIS -- UC13
+@enduml

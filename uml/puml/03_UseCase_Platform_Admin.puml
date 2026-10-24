@@ -1,0 +1,24 @@
+@startuml 03_UseCase_Platform_Admin
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+left to right direction
+
+actor "System Admin" as SystemAdmin
+actor "Superadmin" as Superadmin
+rectangle "PRUVISION Platform" {
+  usecase "UC-01\nAuthenticate User" as UC01
+  usecase "UC-18\nMaintain Devices and Platform Operations" as UC18
+  usecase "UC-19\nManage Platform-Wide Administration" as UC19
+}
+SystemAdmin -- UC01
+SystemAdmin -- UC18
+Superadmin -- UC01
+Superadmin -- UC19
+@enduml

@@ -1,0 +1,41 @@
+node_modules/
+dist/
+coverage/
+apps/api/src/generated/
+.DS_Store
+apps/api/var/
+.local/
+
+# Build output
+.next/
+test-results/
+playwright-report/
+*.tsbuildinfo
+firmware/build/
+firmware/managed_components/
+uml/vp-plugin/build/
+uml/*.vpp.bak_*
+apps/mobile/.expo/
+
+# LaTeX intermediates (rad/RAD_22COMP1035.pdf is the deliverable)
+rad/*.aux
+rad/*.lof
+rad/*.lot
+rad/main.pdf
+*.log
+*.fls
+*.fdb_latexmk
+*.xdv
+*.out
+*.toc
+
+# Secrets
+.env*
+!.env.example
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/sdkconfig.local
+infra/mosquitto/certs/
+infra/mosquitto/passwd
+infra/mosquitto/data/
+*.key

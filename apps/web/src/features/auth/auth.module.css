@@ -1,0 +1,65 @@
+.screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.panel {
+  width: 100%;
+  max-width: 360px;
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 32px 28px 26px;
+  box-shadow: var(--shadow-card);
+}
+.mark {
+  margin: 0 auto 16px;
+}
+.title {
+  text-align: center;
+  font-size: 22px;
+}
+.subtitle {
+  text-align: center;
+  color: var(--label-2);
+  font-size: 13px;
+  margin: 4px 0 22px;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 0.5px solid var(--separator);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+.choice:hover {
+  background: var(--fill);
+}
+.choice b {
+  display: block;
+  font-weight: 600;
+}
+.choice span {
+  font-size: 12.5px;
+  color: var(--label-2);
+}
+.choice > div {
+  flex: 1;
+}
+.back {
+  display: block;
+  margin-top: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--blue);
+}

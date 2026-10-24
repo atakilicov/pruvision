@@ -1,0 +1,26 @@
+/* The brand SVGs (brand/*.svg, copied to public/brand/) are drawn as a mask over the
+   current text colour, so one file serves light and dark mode. The SVG's own
+   opacity layer (the "floor" of the mark) survives as the mask's alpha. */
+.logo {
+  display: block;
+  flex: none;
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+.mark {
+  mask-image: url('/brand/pruvision-mark.svg');
+}
+.lockup {
+  mask-image: url('/brand/pruvision-lockup.svg');
+}
+
+/* Windows High Contrast overrides background colours, which would leave the mask
+   unpainted: use the system text colour instead. */
+@media (forced-colors: active) {
+  .logo {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

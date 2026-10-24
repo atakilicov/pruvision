@@ -1,0 +1,201 @@
+// Module: scheduling (terms, rooms, courses, enrolments, timetable, sessions)
+
+enum EnrollmentStatus {
+  ENROLLED
+  WITHDRAWN
+}
+
+enum MasterType {
+  PHYSICAL
+  MOBILE
+}
+
+enum SessionState {
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  ENDED
+  CANCELLED
+}
+
+model Term {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  institutionId String   @db.Uuid
+  name          String
+  startsOn      DateTime @db.Date
+  endsOn        DateTime @db.Date
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  calendarExceptions CalendarException[]
+  courses            Course[]
+
+  @@unique([institutionId, name])
+}
+
+model CalendarException {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  institutionId String   @db.Uuid
+  termId        String   @db.Uuid
+  date          DateTime @db.Date
+  reason        String
+
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@unique([termId, date])
+}
+
+model Room {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  institutionId String    @db.Uuid
+  name          String
+  building      String?
+  capacity      Int?
+  archivedAt    DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  timetableSlots TimetableSlot[]
+  sessions       AttendanceSession[]
+
+  @@unique([institutionId, name])
+}
+
+model Course {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  institutionId String    @db.Uuid
+  termId        String    @db.Uuid
+  code          String
+  title         String
+  department    String?
+  archivedAt    DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  term           Term                @relation(fields: [termId], references: [id])
+  instructors    CourseInstructor[]
+  enrollments    Enrollment[]
+  timetableSlots TimetableSlot[]
+  sessions       AttendanceSession[]
+
+  @@unique([institutionId, termId, code])
+}
+
+model CourseInstructor {
+  courseId   String   @db.Uuid
+  userId     String   @db.Uuid
+  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+}
+
+model Enrollment {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  institutionId String           @db.Uuid
+  courseId      String           @db.Uuid
+  studentUserId String           @db.Uuid
+  status        EnrollmentStatus @default(ENROLLED)
+  enrolledAt    DateTime         @default(now()) @db.Timestamptz(3)
+  withdrawnAt   DateTime?        @db.Timestamptz(3)
+
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([courseId, studentUserId])
+  @@index([studentUserId])
+}
+
+model TimetableSlot {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  institutionId    String     @db.Uuid
+  courseId         String     @db.Uuid
+  roomId           String     @db.Uuid
+  instructorUserId String?    @db.Uuid
+  /// ISO day of week, 1 = Monday.
+  dayOfWeek        Int
+  startTime        DateTime   @db.Time(0)
+  endTime          DateTime   @db.Time(0)
+  masterType       MasterType
+  createdAt        DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
+
+  course   Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  room     Room                @relation(fields: [roomId], references: [id])
+  sessions AttendanceSession[]
+
+  @@index([institutionId, roomId, dayOfWeek])
+}
+
+model AttendanceSession {
+  id                        String       @id @default(uuid(7)) @db.Uuid
+  institutionId             String       @db.Uuid
+  courseId                  String       @db.Uuid
+  roomId                    String       @db.Uuid
+  slotId                    String?      @db.Uuid
+  instructorUserId          String       @db.Uuid
+  startsAt                  DateTime     @db.Timestamptz(3)
+  endsAt                    DateTime     @db.Timestamptz(3)
+  state                     SessionState @default(SCHEDULED)
+  masterType                MasterType
+  /// Instructor who operates the Mobile Master.
+  operatorUserId            String?      @db.Uuid
+  additionalEvidenceEnabled Boolean      @default(false)
+  /// 256-bit secret for broadcast tokens (encrypted by the application).
+  identifierSecret          Bytes
+  planVersion               Int          @default(1)
+
+  // Policy snapshot, copied by value when the session starts.
+  policyVersionId                 String?  @db.Uuid
+  policyWindowCount               Int?
+  policyRequiredCount             Int?
+  policyToleranceMinutes          Int?
+  policyAdditionalEvidenceAllowed Boolean?
+
+  startedAt    DateTime? @db.Timestamptz(3)
+  endedAt      DateTime? @db.Timestamptz(3)
+  cancelledAt  DateTime? @db.Timestamptz(3)
+  cancelReason String?
+  evaluatedAt  DateTime? @db.Timestamptz(3)
+  /// Optimistic concurrency.
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  course  Course               @relation(fields: [courseId], references: [id])
+  room    Room                 @relation(fields: [roomId], references: [id])
+  slot    TimetableSlot?       @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  windows VerificationWindow[]
+  pauses  SessionPause[]
+
+  /// Makes session generation idempotent.
+  @@unique([slotId, startsAt])
+  @@index([institutionId, startsAt])
+  @@index([courseId, startsAt])
+  @@index([roomId, startsAt])
+  @@index([state, startsAt])
+}
+
+model VerificationWindow {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  sessionId String   @db.Uuid
+  index     Int
+  startsAt  DateTime @db.Timestamptz(3)
+  endsAt    DateTime @db.Timestamptz(3)
+
+  session AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, index])
+}
+
+model SessionPause {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  sessionId String    @db.Uuid
+  pausedAt  DateTime  @db.Timestamptz(3)
+  resumedAt DateTime? @db.Timestamptz(3)
+
+  session AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}

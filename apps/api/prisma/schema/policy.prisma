@@ -1,0 +1,32 @@
+// Module: policy (attendance policy versions)
+
+enum PolicyScope {
+  INSTITUTION
+  COURSE
+}
+
+/// Immutable. A change creates a new version; the newest non-retired version of a scope applies.
+model PolicyVersion {
+  id                        String      @id @default(uuid(7)) @db.Uuid
+  institutionId             String      @db.Uuid
+  scope                     PolicyScope
+  /// Set only for COURSE scope (scheduling.Course).
+  courseId                  String?     @db.Uuid
+  version                   Int
+  windowCount               Int
+  requiredCount             Int
+  toleranceMinutes          Int
+  additionalEvidenceAllowed Boolean
+  /// INSTITUTION scope only: report threshold and instructor limits (UC-16).
+  minAttendanceRatio        Decimal?    @db.Decimal(4, 3)
+  windowCountMin            Int?
+  windowCountMax            Int?
+  toleranceMinutesMax       Int?
+  createdByUserId           String      @db.Uuid
+  createdAt                 DateTime    @default(now()) @db.Timestamptz(3)
+  /// COURSE scope: set when the course reverts to the institution default.
+  retiredAt                 DateTime?   @db.Timestamptz(3)
+
+  @@unique([institutionId, scope, courseId, version])
+  @@index([institutionId, courseId])
+}

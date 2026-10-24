@@ -1,0 +1,41 @@
+\section{Current System}\label{sec:current}
+
+PRUVISION does not replace one specific existing system; it addresses the general way attendance is taken today. This section summarises the current approaches, first in Turkey and then internationally, and the weaknesses that motivate the proposed system. All statements about other systems are limited to what the cited sources state. A systematic review of classroom attendance methods groups them into teacher-led methods (e.g., roll call), student-led methods (e.g., signing a sheet) and automated methods (e.g., RFID) \cite{mondal2023}; the same grouping is used below.
+
+\subsection*{Current Practice in Turkey}
+
+\textbf{Paper and card based attendance.} Signature sheets and instructor roll calls are still widely used. Several universities have recently announced that they are replacing paper or card based attendance with mobile solutions. Hacettepe University's start-up guide explicitly introduces its E-Yoklama system as the replacement of paper signatures \cite{hacettepeStart}, and Anadolu University announced that, from the 2025--2026 spring semester, card-based attendance was replaced by QR-code attendance \cite{anadolu2026}.
+
+\textbf{QR-code attendance.} QR codes are currently the most common digital method in the Turkish universities examined:
+\begin{itemize}
+  \item At Anadolu University, the student produces the QR code in the university mobile application, which works only on the university network; instructors can mark students without phones manually and the session closes automatically when the class ends \cite{anadolu2026}.
+  \item At Düzce University, the instructor projects a QR code generated in the Student Information System and students scan it with an in-house mobile application integrated with that system \cite{duzce2026}.
+  \item At İstanbul Bilgi University, students must be connected to the campus Wi-Fi network and scan the QR code shown on the classroom screen with the BİLGİCampus application \cite{bilgi2026}.
+  \item At Bursa Uludağ University, a web-based ``Smart Attendance System'' is used from 28 September 2026; students scan the instructor's QR code and sign in with their institutional accounts, and the system uses refreshing codes and role-based access \cite{uludag2026}.
+\end{itemize}
+
+\textbf{Bluetooth attendance.} Hacettepe University's Proliz Mobil guide lists four attendance types: a six-digit password, a QR code refreshed every five seconds, ``Proliz Bluetooth'' and manual entry. For Bluetooth attendance, the instructor starts the session from the mobile application with a duration of 1--60 minutes and students join by connecting to the instructor's application; the guide itself warns that Bluetooth may cause device-related problems \cite{hacettepeGuide}. The start-up guide adds that, in Bluetooth mode, students must keep the application open until the session time ends \cite{hacettepeStart}. The idea of using an instructor's phone as the Bluetooth source is therefore already in use in Turkey.
+
+\textbf{Academic work.} Bayılmış and Özdemir proposed a BLE beacon and smartphone based attendance system as an alternative to smart-card, RFID and NFC systems; its key feature is automatically tracking how long a student attends \cite{bayilmis2016}. Akçay and Altay described an Android application with BLE beacons that records when a student enters and leaves the classroom from the duration of interaction with the beacons \cite{akcay2023}. Measuring presence over the duration of a lecture is therefore not a new idea either.
+
+\subsection*{International Practice}
+
+\begin{itemize}
+  \item \textbf{Learning management system plug-ins.} The Moodle Attendance activity supports teacher marking per session, optional student self-recording, a per-session password with a QR code that pre-fills it, and attendance reports and export \cite{moodle}.
+  \item \textbf{Classroom engagement platforms.} Top Hat offers ``mobile-only secure attendance'' that uses short-range Bluetooth signals to verify proximity \cite{tophat}; an Indiana University guide describes its default four-digit attendance code and its use of geolocation and Bluetooth \cite{iuTophat}. At the University of Illinois Chicago, Acadly is presented as a tool that can automate attendance using Bluetooth proximity, while iClicker Cloud can automate attendance through GPS location or manual check-ins \cite{uicAcadly}. Acadly's own pages state that it discovers students with a mesh-network technology using Bluetooth and Wi-Fi and that automatic attendance does not work unless students have the app open \cite{acadlyUic,acadlyCbs}.
+  \item \textbf{Academic prototypes.} Puckdeevongs et al. built a BLE attendance system with RSSI fingerprinting for in-classroom positioning and tested it in a real classroom in Thailand \cite{puckdeevongs2020}. Azmi et al. reported that a BLE beacon and smartphone attendance system at a Malaysian university performed better than paper-based and RFID attendance in accuracy, time and energy use \cite{azmi2018}.
+\end{itemize}
+
+\subsection*{Problems of the Current Approaches}
+
+Based on the sources above, the following problems are relevant for PRUVISION:
+
+\begin{enumerate}[label=\textbf{P\arabic*}]
+  \item \textbf{Manual effort and lost lecture time.} Paper sheets and roll calls consume class time and must be transcribed afterwards.
+  \item \textbf{Single-moment verification.} Password and QR methods verify presence only at the moment the code is entered or scanned; refreshing codes \cite{hacettepeGuide,uludag2026} and network restrictions \cite{anadolu2026,bilgi2026} reduce, but do not remove, the possibility of checking in and then leaving.
+  \item \textbf{Dependence on the application being open.} Bluetooth solutions in the sources require the application to be open during attendance \cite{hacettepeStart,acadlyUic}. On iOS, background BLE advertising and scanning are restricted by the operating system (for example, advertised service UUIDs are moved to an ``overflow'' area and scan results are coalesced) \cite{appleCB}, so continuous background detection cannot be assumed.
+  \item \textbf{Harsh handling of missing data.} When a code is not scanned or a signal is not detected, the student simply has no record; the sources do not describe a review step that separates ``absent'' from ``could not be verified''.
+  \item \textbf{Fragmented administration.} Device management, attendance policy, data import and reporting are usually spread across separate tools.
+\end{enumerate}
+
+\textbf{Positioning of PRUVISION.} PRUVISION is not the first BLE or periodic attendance system, in Turkey or elsewhere. Its intended differences are design goals that still have to be validated by testing: (i) the same evaluation model for a fixed classroom device (Physical Master) and the instructor's phone (Mobile Master); (ii) periodic evidence evaluated against a per-session policy snapshot; (iii) a \emph{Review Required} state and an auditable instructor decision instead of automatic absence; (iv) explicit handling of network outages on both the student phone and the classroom device; and (v) multi-institution administration of users, devices, policies, imports and data retention. No claim of higher accuracy, reliability or speed than existing products is made in this document.

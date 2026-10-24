@@ -1,0 +1,30 @@
+// PRUVISION persistent data model.
+//
+// One file per backend module. Rules:
+//   - Relations (foreign keys) are used only between models of the same module.
+//   - A reference to another module's model is a plain UUID column; the owning
+//     module's API guarantees that the ID exists. Referenced entities are
+//     archived or anonymised, never hard-deleted.
+//   - Every tenant-owned model has `institutionId`.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Locale {
+  TR
+  EN
+}
+
+enum MobileOS {
+  IOS
+  ANDROID
+}

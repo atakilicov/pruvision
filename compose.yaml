@@ -1,0 +1,51 @@
+# Local development services for the PRUVISION backend.
+# Before the first start of mosquitto: apps/api `pnpm tsx scripts/create-dev-device-ca.ts >> .env`
+# and `pnpm tsx scripts/create-dev-broker-certs.ts`; set MQTT_URL=mqtt://localhost:1883 in apps/api/.env.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pruvision
+      POSTGRES_PASSWORD: pruvision
+      POSTGRES_DB: pruvision
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U pruvision']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    environment:
+      MQTT_API_PASSWORD: ${MQTT_API_PASSWORD:-pruvision-dev}
+    # The password file is written at start so the password stays out of the repository.
+    # mosquitto_passwd -c refuses an existing file, so remove the one from the last start.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        rm -f /mosquitto/data/passwd &&
+        mosquitto_passwd -b -c /mosquitto/data/passwd pruvision-api "$$MQTT_API_PASSWORD" &&
+        chown mosquitto:mosquitto /mosquitto/data/passwd && chmod 0700 /mosquitto/data/passwd &&
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+    ports:
+      - '1883:1883' # API (internal listener)
+      - '8883:8883' # Physical Masters (mutual TLS)
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./infra/mosquitto/acl:/mosquitto/config/acl:ro
+      - ./infra/mosquitto/certs:/mosquitto/certs:ro
+      - mosquitto-data:/mosquitto/data
+
+volumes:
+  postgres-data:
+  mosquitto-data:

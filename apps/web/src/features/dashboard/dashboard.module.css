@@ -1,0 +1,38 @@
+.list {
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 4px;
+  border-top: 0.5px solid var(--separator);
+  border-radius: 6px;
+}
+.list li:first-child .row {
+  border-top: 0;
+}
+.row:hover {
+  background: var(--fill);
+}
+.row > div {
+  flex: 1;
+}
+.row b {
+  display: block;
+  font-weight: 600;
+}
+.row span {
+  font-size: 13px;
+  color: var(--label-2);
+}
+.chevron {
+  color: var(--label-3);
+}
+.clear {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  color: var(--label-2);
+}

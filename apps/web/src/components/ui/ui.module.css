@@ -1,0 +1,539 @@
+/* Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.primary {
+  background: var(--blue);
+  color: #fff;
+}
+.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.secondary {
+  background: var(--fill);
+  color: var(--label);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+.destructive {
+  background: var(--fill);
+  color: var(--red-text);
+}
+.wide {
+  width: 100%;
+  height: 36px;
+}
+
+/* Badges: role chips */
+.badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.badge + .badge {
+  margin-left: 4px;
+}
+.badge-blue {
+  color: var(--blue-text);
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.badge-indigo {
+  color: var(--indigo-text);
+  background: color-mix(in srgb, var(--indigo) 14%, transparent);
+}
+.badge-gray {
+  color: var(--label-2);
+  background: var(--fill);
+}
+.badge-green {
+  color: var(--green-text);
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+}
+.badge-orange {
+  color: var(--orange-text);
+  background: color-mix(in srgb, var(--orange) 16%, transparent);
+}
+.badge-red {
+  color: var(--red-text);
+  background: color-mix(in srgb, var(--red) 13%, transparent);
+}
+
+/* Status dot + label */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.dot-green {
+  background: var(--green);
+}
+.dot-blue {
+  background: var(--blue);
+}
+.dot-orange {
+  background: var(--orange);
+}
+.dot-red {
+  background: var(--red);
+}
+.dot-gray {
+  background: var(--gray);
+}
+
+/* Tile icon (coloured square) */
+.tile {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #fff;
+  flex: none;
+}
+.tile-blue {
+  background: var(--blue);
+}
+.tile-red {
+  background: var(--red);
+}
+.tile-orange {
+  background: var(--orange);
+}
+.tile-green {
+  background: var(--green);
+}
+.tile-indigo {
+  background: var(--indigo);
+}
+
+/* Page header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+/* KPI tiles */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.kpi {
+  background: var(--fill);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+}
+.kpi-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--label-2);
+}
+.kpi-value {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-note {
+  font-size: 12px;
+  color: var(--label-2);
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 0.5px solid var(--separator);
+  border-radius: var(--radius-card);
+  padding: 14px 18px;
+}
+.card-title {
+  margin-bottom: 6px;
+}
+
+/* Tables */
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--label-2);
+  padding: 8px 10px;
+  border-bottom: 0.5px solid var(--separator);
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px;
+  border-bottom: 0.5px solid var(--separator);
+  vertical-align: middle;
+}
+.table tbody tr:nth-child(even) td {
+  background: var(--row-alt);
+}
+.muted {
+  color: var(--label-2);
+}
+
+/* Empty state */
+.empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--label-2);
+}
+.empty strong {
+  display: block;
+  color: var(--label);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* Form fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+.fieldset {
+  border: 0;
+  min-width: 0;
+}
+.fieldset legend {
+  margin-bottom: 5px;
+}
+.field-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--label-2);
+}
+.input {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-control);
+  border: 0.5px solid var(--separator);
+  background: var(--surface);
+  font-size: 14px;
+}
+.input:focus-visible {
+  border-color: var(--blue);
+}
+.field-hint {
+  font-size: 12px;
+  color: var(--label-2);
+}
+.field-error {
+  font-size: 12px;
+  color: var(--red-text);
+}
+.form-error {
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+  color: var(--red-text);
+  font-size: 13px;
+}
+
+/* Segmented control */
+.segmented {
+  display: inline-flex;
+  background: rgba(118, 118, 128, 0.12);
+  border-radius: 9px;
+  padding: 2px;
+}
+.segment {
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 4px 13px;
+  border-radius: 7px;
+  color: var(--label);
+}
+.segment[aria-current='page'] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  font-weight: 600;
+}
+
+/* Modal dialog */
+.dialog {
+  margin: auto;
+  border: 0;
+  border-radius: 16px;
+  padding: 22px 22px 18px;
+  width: min(440px, calc(100vw - 32px));
+  background: var(--surface);
+  color: var(--label);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.25);
+}
+.dialog h2 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+.dialog-intro {
+  font-size: 13px;
+  color: var(--label-2);
+  margin-bottom: 18px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.toast {
+  margin-bottom: 16px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green-text);
+  font-size: 13px;
+}
+
+/* Key–value rows inside a card (mock-up "frow") */
+.rows {
+  list-style: none;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 0;
+  font-size: 13.5px;
+  border-top: 0.5px solid var(--separator);
+}
+.rows .row:first-child {
+  border-top: 0;
+}
+.row dt,
+.row > span:first-child {
+  color: var(--label);
+}
+.row dd {
+  color: var(--label-2);
+  text-align: right;
+}
+
+/* Two-column grid of cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.span-all {
+  grid-column: 1 / -1;
+}
+
+/* Step indicator (W05/W06) */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin-bottom: 18px;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--label-2);
+}
+.steps li::before {
+  content: counter(step) ' ';
+  font-variant-numeric: tabular-nums;
+}
+.steps li[data-state='done'] {
+  color: var(--green-text);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+.steps li[aria-current='step'] {
+  color: #fff;
+  background: var(--blue);
+}
+
+/* Horizontal bar (W10) and progress (P03) */
+.bar {
+  display: grid;
+  grid-template-columns: minmax(110px, 30%) 1fr 52px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  padding: 6px 0;
+}
+.bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--blue);
+}
+.bar-fill[data-tone='orange'] {
+  background: var(--orange);
+}
+.bar-fill[data-tone='green'] {
+  background: var(--green);
+}
+.bar b {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.back {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--blue);
+}
+.inline-error {
+  font-size: 12.5px;
+  color: var(--red-text);
+}
+.link {
+  color: var(--blue);
+}
+.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12.5px;
+}
+.select {
+  appearance: none;
+  padding-right: 28px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--label-2) 50%),
+    linear-gradient(135deg, var(--label-2) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 9px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--orange) 12%, transparent);
+  color: var(--orange-text);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.note[data-tone='blue'] {
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  color: var(--blue-text);
+}
+
+/* Links inside tables look like links; whole rows can open their item. */
+.table a {
+  color: var(--blue-text);
+  font-weight: 500;
+}
+.table a:hover {
+  text-decoration: underline;
+}
+.row-link {
+  position: relative;
+  cursor: pointer;
+}
+.row-link:hover td {
+  background: color-mix(in srgb, var(--blue) 7%, transparent);
+}
+/* The row's main link covers the row (one link per row, no other controls). */
+.row-link a.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.chevron-cell {
+  width: 1%;
+  color: var(--label-3);
+  text-align: right;
+}
+.row-link a:not(.stretch) {
+  position: relative;
+  z-index: 1;
+}

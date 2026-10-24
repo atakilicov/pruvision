@@ -1,0 +1,98 @@
+\section{Proposed System}\label{sec:proposed}
+
+This section documents the results of the requirements elicitation and analysis for PRUVISION. Requirements were derived from the problems in Section~\ref{sec:current}, the course deadlines and effort budget (Section~\ref{sec:plan}), BLE feasibility constraints of the mobile platforms \cite{appleCB,androidPerm}, and KVKK \cite{kvkk6698}. The analysis method follows Bruegge and Dutoit \cite{bruegge2010}.
+
+\subsection{Overview}
+
+\textbf{Stakeholders and actors.}
+
+\begin{itemize}
+  \item \textbf{Student}: attends lectures, carries the PRUVISION app, views schedule and attendance results, and can submit additional evidence.
+  \item \textbf{Instructor}: runs attendance sessions (with a Physical Master or as Mobile Master), configures course attendance policy, reviews incomplete records and exports reports.
+  \item \textbf{Institution Admin}: manages users, roles, courses, rooms, timetables, Physical Masters, default policies, data import, reports and retention for one institution.
+  \item \textbf{System Admin}: operates the platform and device fleet (firmware releases, monitoring) without access to attendance content.
+  \item \textbf{Superadmin}: manages institutions (tenants) and platform-wide settings.
+  \item \textbf{External Information System}: an institution's existing system (e.g., SIS) that provides course, enrolment and user data through file or API based import.
+  \item \textbf{Secondary stakeholders}: university management (attendance policies and reporting), the data protection officer of the institution (KVKK compliance), and the project supervisor.
+\end{itemize}
+
+\textbf{Components.} Figure~\ref{fig:context} shows the main components and their communication paths. The Physical Master and the Mobile Master are attendance sources (they broadcast identifiers); the student app is the only component that turns a received identifier into evidence, and the backend is the only component that decides on attendance results.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=iublue,thick,rounded corners=3pt,fill=white,align=center,minimum height=1.25cm,text width=3.1cm},
+  actor/.style={draw=linegray,rounded corners=3pt,fill=rowgray,align=center,minimum height=0.9cm,text width=3.1cm},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=black!70},
+  bledash/.style={-{Stealth[length=2.2mm]},thick,dashed,draw=iublue},
+  lbl/.style={font=\scriptsize,fill=white,inner sep=1pt,align=center}]
+  \node[box] (pm) at (0,3.2) {\textbf{Physical Master}\\ESP32-C3, display,\\BLE + Wi-Fi};
+  \node[box] (mm) at (0,-0.2) {\textbf{Mobile Master}\\instructor's phone\\(PRUVISION app)};
+  \node[box] (sa) at (5.2,1.5) {\textbf{Student app}\\iOS / Android\\(React Native)};
+  \node[box,text width=3.4cm] (api) at (10.4,1.5) {\textbf{PRUVISION backend}\\NestJS API, rule engine,\\MQTT broker, database};
+  \node[box] (web) at (10.4,4.9) {\textbf{Web admin panel}\\Next.js};
+  \node[actor] (adm) at (5.2,4.9) {Institution Admin,\\System Admin, Superadmin};
+  \node[actor] (ext) at (10.4,-1.9) {External Information\\System (e.g., SIS)};
+  \draw[bledash] (pm.south east) -- node[lbl,sloped,above]{BLE identifier} (sa.north west);
+  \draw[bledash] (mm.north east) -- node[lbl,sloped,below]{BLE identifier} (sa.south west);
+  \draw[arr] (sa) -- node[lbl,above]{evidence}node[lbl,below]{(HTTPS)} (api);
+  \draw[arr,<->] (pm.east) -- node[lbl,sloped,above,pos=0.42]{MQTT over TLS: schedule, time, status} (api.north west);
+  \draw[arr,<->] (mm.east) -- node[lbl,sloped,below,pos=0.42]{session control (HTTPS)} (api.south west);
+  \draw[arr,<->] (web) -- node[lbl,right]{HTTPS} (api);
+  \draw[arr] (ext) -- node[lbl,right]{CSV/XLSX or API import} (api);
+  \draw[arr] (adm) -- (web);
+\end{tikzpicture}
+\caption{PRUVISION system context and communication paths.}\label{fig:context}
+\end{figure}
+
+\textbf{Attendance principle.} Each session is divided into verification windows defined by the session's attendance policy (Figure~\ref{fig:windows}). During each window, the active Master broadcasts an identifier that is valid only for that room, session and window. A student app that detects the identifier submits an evidence item. When the session ends, the backend counts the valid windows of each student and compares the count with the policy's required count. The policy is copied into the session as a snapshot when the session starts, so later policy changes do not alter past results.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,x=1.45cm,y=0.8cm]
+  \draw[thick,-{Stealth}] (0,0) -- (10.6,0) node[right]{time};
+  \foreach \x/\l in {0/09:00,10/09:50} \draw (\x,0.15) -- (\x,-0.15) node[below]{\l};
+  \foreach \s/\n in {0.6/W1,3.1/W2,5.6/W3,8.1/W4} {
+    \fill[iublue!18,draw=iublue] (\s,0.35) rectangle ++(1.3,0.9);
+    \node at (\s+0.65,0.8) {\n};
+  }
+  \node[align=left,anchor=west,font=\scriptsize] at (0,2.1) {Student A: \textcolor{green!45!black}{W1 W2 W3 W4} $\Rightarrow$ 4/4 $\geq$ 3 $\Rightarrow$ \textbf{Verified}};
+  \node[align=left,anchor=west,font=\scriptsize] at (0,2.8) {Student B: \textcolor{green!45!black}{W1} \textcolor{red!70!black}{-- --} \textcolor{green!45!black}{W4} $\Rightarrow$ 2/4 $<$ 3 $\Rightarrow$ \textbf{Review Required} (instructor decides)};
+  \node[anchor=west,font=\scriptsize] at (0,3.5) {Policy snapshot: windowCount = 4, requiredCount = 3, tolerance = 5 min};
+\end{tikzpicture}
+\caption{Verification windows of a 50-minute session and evaluation of two example students.}\label{fig:windows}
+\end{figure}
+
+\subsection{Requirements}
+
+Table~\ref{tab:fr} summarises the functional requirements at a high level and maps them to the use cases detailed in Section~\ref{sec:usecases}. ``Shall'' indicates a mandatory requirement of the prototype; ``should'' indicates a desirable one.
+
+\begin{longtable}{@{}P{1.4cm}P{12.6cm}P{2.0cm}@{}}
+\caption{High-level functional requirements}\label{tab:fr}\\
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Use cases} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Use cases} \\
+\midrule
+\endhead
+FR-01 & The system shall authenticate users and authorise every action according to the user's role within the selected institution. & UC-01, UC-11 \\
+FR-02 & The system shall show students and instructors their weekly schedule of attendance sessions. & UC-02, UC-12 \\
+FR-03 & The Physical Master and the Mobile Master shall broadcast a BLE identifier that is valid only for one room, session and verification window. & UC-03, UC-06 \\
+FR-04 & The student app shall detect valid identifiers and submit them as evidence; it shall queue evidence locally when offline and resubmit it later. & UC-03 \\
+FR-05 & The backend shall validate each evidence item (session, enrolment, window, identifier, duplicate) before storing it. & UC-03, UC-04 \\
+FR-06 & At the end of a session, the backend shall evaluate each student's evidence against the session's policy snapshot and set the record to Verified or Review Required; it shall never set a record to absent without an instructor decision. & UC-03, UC-09 \\
+FR-07 & The system shall accept additional evidence through a session QR code (and an NFC tag where installed) when enabled by the instructor. & UC-04 \\
+FR-08 & Students shall be able to see the status and window-level evidence summary of their own records. & UC-05 \\
+FR-09 & Instructors shall be able to start, pause, resume and end sessions, including Mobile Master sessions, and see live verification counts. & UC-06, UC-07 \\
+FR-10 & Instructors shall be able to configure course policies within institution limits; changes shall apply only to future sessions. & UC-08, UC-16 \\
+FR-11 & Instructors shall approve or reject Review Required records with a mandatory reason; every decision shall be stored in an audit trail. & UC-09 \\
+FR-12 & The system shall produce course and institution attendance reports and export them as CSV and PDF. & UC-10, UC-17 \\
+FR-13 & Institution admins shall manage users, roles, courses, rooms, timetables and import data from CSV/XLSX files with field mapping and validation. & UC-11, UC-12, UC-13 \\
+FR-14 & Institution admins shall register Physical Masters, assign them to rooms, configure them and monitor their state (including Offline Operation and Safe Hold). & UC-14, UC-15 \\
+FR-15 & The system shall delete or anonymise attendance evidence after the retention period defined by the institution. & UC-17 \\
+FR-16 & Platform administrators shall manage institutions, firmware releases and platform health without access to attendance content. & UC-18, UC-19 \\
+\bottomrule
+\end{longtable}

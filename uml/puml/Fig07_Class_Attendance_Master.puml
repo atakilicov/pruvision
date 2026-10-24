@@ -1,0 +1,115 @@
+@startuml Fig07_Class_Attendance_Master
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+skinparam linetype ortho
+left to right direction
+hide empty members
+
+class Course {
+  +courseId: UUID
+  +code: String
+  --
+  +scheduleSession()
+}
+class UserAccount {
+  +userId: UUID
+  +fullName: String
+  --
+  +viewAttendance()
+}
+class AttendanceSession {
+  +sessionId: UUID
+  +startsAt: DateTime
+  +endsAt: DateTime
+  +state: SessionState
+  --
+  +start()
+  +pause()
+  +end()
+}
+class AttendancePolicy {
+  +policyId: UUID
+  +windowCount: Integer
+  +requiredCount: Integer
+  +toleranceMinutes: Integer
+  --
+  +validateRules()
+  +evaluateEvidence()
+}
+class VerificationWindow {
+  +windowId: UUID
+  +startsAt: DateTime
+  +endsAt: DateTime
+  +beaconMinor: Integer
+  --
+  +isActiveAt(time: DateTime)
+}
+class AttendanceRecord {
+  +recordId: UUID
+  +status: AttendanceStatus
+  +updatedAt: DateTime
+  --
+  +recalculate()
+  +markForReview()
+}
+class AttendanceEvidence {
+  +eventId: UUID
+  +observedAt: DateTime
+  +receivedAt: DateTime
+  +source: EvidenceSource
+  --
+  +validateForWindow()
+}
+class AttendanceReview {
+  +reviewId: UUID
+  +decision: ReviewDecision
+  +decidedAt: DateTime
+  +reason: String
+  --
+  +approve()
+  +reject()
+}
+abstract class AttendanceMaster {
+  +masterId: UUID
+  +state: MasterState
+  --
+  +startBroadcast()
+  +pauseBroadcast()
+  +stopBroadcast()
+}
+class PhysicalMaster {
+  +serialNumber: String
+  +firmwareVersion: String
+  +connectionState: String
+  --
+  +synchronizeSchedule()
+  +reportStatus()
+}
+class MobileMaster {
+  +operatorUserId: UUID
+  +mobilePlatform: MobileOS
+  --
+  +prepareSession()
+  +startForegroundBroadcast()
+}
+
+Course "1" -- "0..*" AttendanceSession : scheduled sessions
+AttendanceSession "1" -- "1" AttendancePolicy : policy snapshot
+AttendanceSession "1" -- "1..*" VerificationWindow : windows
+AttendanceSession "1" -- "0..*" AttendanceRecord : records
+UserAccount "1" -- "0..*" AttendanceRecord : student
+AttendanceRecord "1" -- "0..*" AttendanceEvidence : evidence
+AttendanceRecord "1" -- "0..*" AttendanceReview : reviews
+UserAccount "1" -- "0..*" AttendanceReview : reviewer
+VerificationWindow "1" -- "0..*" AttendanceEvidence : observed in
+AttendanceMaster "1" -- "0..*" AttendanceSession : broadcasts for
+AttendanceMaster <|-- PhysicalMaster
+AttendanceMaster <|-- MobileMaster
+@enduml

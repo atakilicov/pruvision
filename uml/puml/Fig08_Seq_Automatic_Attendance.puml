@@ -1,0 +1,48 @@
+@startuml Fig08_Seq_Automatic_Attendance
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+autonumber
+
+participant "Physical Master" as PM
+participant "Student Mobile App" as SA
+participant "PRUVISION API" as API
+database "Data Store" as DS
+
+note over PM, DS
+  Attendance session is active. Schedule, verification windows and
+  attendance policy are synchronized to the Physical Master.
+end note
+loop for each verification window of the session
+PM -> PM: deriveIdentifier(sessionId, windowId)
+PM ->> SA: broadcast BLE attendance identifier
+SA -> SA: detect identifier, record observedAt
+SA -> API: submitEvidence(sessionId, windowId, identifier, observedAt)
+API -> DS: load session, enrollment, window and policy
+DS --> API: session context
+API -> API: validateObservation()
+alt observation valid
+API -> DS: store AttendanceEvidence
+API --> SA: accepted
+else invalid identifier, window or enrollment
+API --> SA: rejected(reason)
+end
+end
+API -> API: evaluateRecord(policy snapshot)
+alt validEvidence >= requiredCount
+API -> DS: set AttendanceRecord status = VERIFIED
+else validEvidence < requiredCount
+API -> DS: set AttendanceRecord status = REVIEW_REQUIRED
+end
+API ->> SA: publish attendance result
+note over API, DS
+  Insufficient evidence never results
+  in automatic absence.
+end note
+@enduml

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Round Display Mock-ups</title>
+<style>
+:root{--bg:#0B0B0C;--card:#161618;--line:#2A2A2D;--text:#F5F5F7;--muted:#9A9AA0;--accent:#0A84FF}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,"Inter",system-ui,sans-serif;padding:28px 16px 64px}
+main{max-width:1180px;margin:0 auto}
+h1{font-size:26px;letter-spacing:-.02em}
+h2{font-size:19px;margin:40px 0 6px;letter-spacing:-.01em}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:26px 0 10px}
+p.lead{color:var(--muted);max-width:760px;margin-top:6px}
+a{color:var(--accent)}
+.bar{position:sticky;top:0;z-index:2;background:rgba(11,11,12,.92);backdrop-filter:blur(8px);
+  display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;margin-top:14px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--card);border-radius:9px;padding:2px}
+.seg button{border:0;background:none;color:var(--muted);font:inherit;padding:5px 12px;border-radius:7px;cursor:pointer}
+.seg button.on{background:#2C2C2E;color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(264px,1fr));gap:14px}
+.card{background:var(--card);border-radius:16px;padding:12px 12px 14px}
+.card img{display:block;width:240px;height:240px;margin:0 auto 10px}
+.card b{display:block;font-size:14px}
+.card .st{font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--accent);margin:2px 0 4px}
+.card .nt{font-size:12px;color:var(--muted)}
+.card .fn{font:11px ui-monospace,Menlo,monospace;color:#6E6E73;margin-top:6px;word-break:break-all}
+.dist{display:flex;flex-wrap:wrap;gap:18px 22px;align-items:flex-end;background:#000;border-radius:16px;padding:22px}
+.dist figure{display:flex;flex-direction:column;align-items:center;gap:8px}
+.dist figcaption{font-size:11px;color:var(--muted);text-align:center;max-width:120px}
+.cal{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 0 14px;color:var(--muted)}
+.card-ref{border:2px dashed #5E5CE6;border-radius:8px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#9E9CF5}
+input[type=range]{width:220px}
+table{border-collapse:collapse;margin-top:8px;font-size:13px}
+td,th{padding:6px 12px 6px 0;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1px solid #333}
+code{font:12px ui-monospace,Menlo,monospace}
+@media (max-width:600px){.card img{width:200px;height:200px}}
+</style></head><body><main>
+<h1>PRUVISION Physical Master: round display</h1>
+<p class="lead">GC9A01 1.28-inch round TFT, 240 × 240 px (about 32 mm across). Every state at real pixel size, rendered from
+<code>mockups/screens.html</code> with the real fonts (Inter, OFL-1.1) and icons (Phosphor, MIT); colours are snapped to RGB565.
+Design rules and LVGL plan: <a href="round-ui-spec.md">round-ui-spec.md</a>.</p>
+
+<div class="bar">
+  <span class="seg" id="lang"><button data-v="en" class="on">English</button><button data-v="tr">Türkçe</button></span>
+  <span class="seg" id="res"><button data-v="2x" class="on">2× PNG</button><button data-v="1x">1× PNG (pixel-exact)</button></span>
+  <a href="#distance">Viewing distance ↓</a>
+</div>
+
+<section id="states"><h3>System</h3><div class="grid"><div class="card"><img data-id="01-boot" alt="Starting" width="240" height="240"><b>Starting</b><div class="st">01-boot · boot</div><div class="nt">Wordmark and version; white spinner while the self-test runs.</div><div class="fn"></div></div><div class="card"><img data-id="02a-wifi-connecting" alt="Connecting to Wi-Fi" width="240" height="240"><b>Connecting to Wi-Fi</b><div class="st">02a-wifi-connecting · boot / net</div><div class="nt">Grey disc = the device is busy; SSID as caption.</div><div class="fn"></div></div><div class="card"><img data-id="02b-wifi-none" alt="No Wi-Fi" width="240" height="240"><b>No Wi-Fi</b><div class="st">02b-wifi-none · boot / net</div><div class="nt">Orange = degraded; spinner keeps turning while it retries.</div><div class="fn"></div></div><div class="card"><img data-id="03-time-sync" alt="Syncing time" width="240" height="240"><b>Syncing time</b><div class="st">03-time-sync · boot / SNTP</div><div class="nt">No broadcasting before time is reliable.</div><div class="fn"></div></div><div class="card"><img data-id="06a-connecting" alt="Connecting to server" width="240" height="240"><b>Connecting to server</b><div class="st">06a-connecting · CONNECTING</div><div class="nt">MQTT/TLS connection to the broker.</div><div class="fn"></div></div><div class="card"><img data-id="06b-config-sync" alt="Loading schedule" width="240" height="240"><b>Loading schedule</b><div class="st">06b-config-sync · CONFIG_SYNC</div><div class="nt">Waiting for the retained schedule.</div><div class="fn"></div></div></div><h3>Provisioning</h3><div class="grid"><div class="card"><img data-id="04-pairing" alt="Pairing code" width="240" height="240"><b>Pairing code</b><div class="st">04-pairing · PROVISIONING</div><div class="nt">Code in two groups of four; the indigo ring drains over the 15-minute code lifetime.</div><div class="fn"></div></div><div class="card"><img data-id="05a-server-unreachable" alt="Server unreachable" width="240" height="240"><b>Server unreachable</b><div class="st">05a-server-unreachable · PROVISIONING</div><div class="nt">Enrolment request fails; retries with back-off.</div><div class="fn"></div></div><div class="card"><img data-id="05b-already-registered" alt="Already registered" width="240" height="240"><b>Already registered</b><div class="st">05b-already-registered · PROVISIONING</div><div class="nt">409 DEVICE_ALREADY_REGISTERED: an admin must decommission the device first.</div><div class="fn"></div></div></div><h3>Ready</h3><div class="grid"><div class="card"><img data-id="07-ready-done" alt="Ready, no more classes" width="240" height="240"><b>Ready, no more classes</b><div class="st">07-ready-done · READY</div><div class="nt">Green full ring, calendar-check; the caption shows the device clock as a trust signal.</div><div class="fn"></div></div><div class="card"><img data-id="08-ready-next" alt="Ready, next class" width="240" height="240"><b>Ready, next class</b><div class="st">08-ready-next · READY</div><div class="nt">Start time is the hero number; check icon + room on top.</div><div class="fn"></div></div><div class="card"><img data-id="12b-offline-ready" alt="Offline, idle" width="240" height="240"><b>Offline, idle</b><div class="st">12b-offline-ready · OFFLINE_OPERATION</div><div class="nt">Ready layout; the crown icon becomes the orange cloud-slash.</div><div class="fn"></div></div></div><h3>Attendance</h3><div class="grid"><div class="card"><img data-id="09-broadcasting" alt="Broadcasting" width="240" height="240"><b>Broadcasting</b><div class="st">09-broadcasting · BROADCASTING</div><div class="nt">Window 2 of 4. Small symbol and live counter (students with evidence in this window / enrolled) on top, the course code in the centre, title and instructor below. Blue ring = time left; dots on the ring = windows.</div><div class="fn"></div></div><div class="card"><img data-id="09b-broadcasting-long-title" alt="Broadcasting, long course title" width="240" height="240"><b>Broadcasting, long course title</b><div class="st">09b-broadcasting-long-title · BROADCASTING</div><div class="nt">A title too long for one line at 15 px, or at 14 px, takes two lines at 14 px and is cut with an ellipsis.</div><div class="fn"></div></div><div class="card"><img data-id="10-broadcasting-qr" alt="Broadcasting with QR" width="240" height="240"><b>Broadcasting with QR</b><div class="st">10-broadcasting-qr · BROADCASTING (qrEnabled)</div><div class="nt">QR version 3-L, 4 px modules, 2-module quiet zone; course code below, window dots on the ring.</div><div class="fn"></div></div><div class="card"><img data-id="11-between-windows" alt="Between windows" width="240" height="240"><b>Between windows</b><div class="st">11-between-windows · BROADCASTING (no window open)</div><div class="nt">Session running, no token on air. Dim blue ring; the hero number is the start of the next window.</div><div class="fn"></div></div><div class="card"><img data-id="12a-offline-broadcasting" alt="Offline, broadcasting" width="240" height="240"><b>Offline, broadcasting</b><div class="st">12a-offline-broadcasting · OFFLINE_OPERATION</div><div class="nt">Same as Broadcasting: students act the same. The top symbol becomes the orange cloud-slash; the counter shows the last count received.</div><div class="fn"></div></div></div><h3>Problems</h3><div class="grid"><div class="card"><img data-id="13-safe-hold" alt="Safe Hold" width="240" height="240"><b>Safe Hold</b><div class="st">13-safe-hold · SAFE_HOLD</div><div class="nt">Red ring; octagon = stop. Disc breathes slowly. Room on top, serial for the report.</div><div class="fn"></div></div><div class="card"><img data-id="14-self-test-failed" alt="Self-test failed" width="240" height="240"><b>Self-test failed</b><div class="st">14-self-test-failed · fatal</div><div class="nt">Token test vectors or hardware check failed; error code for support. Same template for any fatal error.</div><div class="fn"></div></div></div><h3>Maintenance</h3><div class="grid"><div class="card"><img data-id="15a-ota" alt="Updating firmware" width="240" height="240"><b>Updating firmware</b><div class="st">15a-ota · OTA (future)</div><div class="nt">Indigo = maintenance. Ring and number show download progress.</div><div class="fn"></div></div><div class="card"><img data-id="15b-rebooting" alt="Restarting" width="240" height="240"><b>Restarting</b><div class="st">15b-rebooting · REBOOT</div><div class="nt">After a REBOOT command or an update.</div><div class="fn"></div></div><div class="card"><img data-id="15c-identify" alt="Identify" width="240" height="240"><b>Identify</b><div class="st">15c-identify · IDENTIFY (future)</div><div class="nt">Whole face alternates white / black at 1 Hz with the RGB LED, so the admin can find the device.</div><div class="fn"></div></div></div></section>
+
+<h2 id="distance">Viewing distance</h2>
+<p class="lead">How large the 32.4 mm display looks from a seat. First calibrate: drag the slider until the dashed box is exactly
+as wide as a bank card (85.6 mm). Then each preview below, seen from about 50 cm, covers the same visual angle as the real display
+seen from the stated distance.</p>
+<div class="cal"><input type="range" id="pxmm" min="2" max="8" step="0.05"><span id="pxmmv"></span>
+  <div class="card-ref" id="cardref">85.6 mm</div></div>
+<div class="seg" id="scr" style="margin-bottom:12px"></div>
+<div class="dist" id="dist"></div>
+
+<h2>Colour tokens</h2>
+<p class="lead">Colour always comes with a shape: a check for Ready, broadcast waves for attendance, a cloud-slash badge for offline, an octagon for Safe Hold, an x for errors, a spinner for “busy”.</p>
+<table><tr><th>Token</th><th>Design hex</th><th>RGB565</th><th>Shown on panel</th></tr><tr><td><span class="sw" style="background:#000000"></span>bg</td><td><code>#000000</code></td><td><code>0x0000</code></td><td><code>#000000</code></td></tr><tr><td><span class="sw" style="background:#FFFFFF"></span>text</td><td><code>#FFFFFF</code></td><td><code>0xFFFF</code></td><td><code>#FFFFFF</code></td></tr><tr><td><span class="sw" style="background:#8C8E94"></span>muted</td><td><code>#8E8E93</code></td><td><code>0x8C72</code></td><td><code>#8C8E94</code></td></tr><tr><td><span class="sw" style="background:#393839"></span>faint</td><td><code>#3A3A3C</code></td><td><code>0x39C7</code></td><td><code>#393839</code></td></tr><tr><td><span class="sw" style="background:#292C29"></span>busy</td><td><code>#2C2C2E</code></td><td><code>0x2965</code></td><td><code>#292C29</code></td></tr><tr><td><span class="sw" style="background:#0886FF"></span>blue</td><td><code>#0A84FF</code></td><td><code>0x0C3F</code></td><td><code>#0886FF</code></td></tr><tr><td><span class="sw" style="background:#31D35A"></span>green</td><td><code>#30D158</code></td><td><code>0x368B</code></td><td><code>#31D35A</code></td></tr><tr><td><span class="sw" style="background:#FF9E08"></span>orange</td><td><code>#FF9F0A</code></td><td><code>0xFCE1</code></td><td><code>#FF9E08</code></td></tr><tr><td><span class="sw" style="background:#FF4539"></span>red</td><td><code>#FF453A</code></td><td><code>0xFA27</code></td><td><code>#FF4539</code></td></tr><tr><td><span class="sw" style="background:#5A5DE7"></span>indigo</td><td><code>#5E5CE6</code></td><td><code>0x5AFC</code></td><td><code>#5A5DE7</code></td></tr></table>
+</main>
+<script>
+const SCREENS = [{"id": "01-boot", "title": "Starting", "langs": ["xx"]}, {"id": "02a-wifi-connecting", "title": "Connecting to Wi-Fi", "langs": ["en", "tr"]}, {"id": "02b-wifi-none", "title": "No Wi-Fi", "langs": ["en", "tr"]}, {"id": "03-time-sync", "title": "Syncing time", "langs": ["en", "tr"]}, {"id": "04-pairing", "title": "Pairing code", "langs": ["en", "tr"]}, {"id": "05a-server-unreachable", "title": "Server unreachable", "langs": ["en", "tr"]}, {"id": "05b-already-registered", "title": "Already registered", "langs": ["en", "tr"]}, {"id": "06a-connecting", "title": "Connecting to server", "langs": ["en", "tr"]}, {"id": "06b-config-sync", "title": "Loading schedule", "langs": ["en", "tr"]}, {"id": "07-ready-done", "title": "Ready, no more classes", "langs": ["en", "tr"]}, {"id": "08-ready-next", "title": "Ready, next class", "langs": ["en", "tr"]}, {"id": "09-broadcasting", "title": "Broadcasting", "langs": ["en", "tr"]}, {"id": "09b-broadcasting-long-title", "title": "Broadcasting, long course title", "langs": ["en", "tr"]}, {"id": "10-broadcasting-qr", "title": "Broadcasting with QR", "langs": ["xx"]}, {"id": "11-between-windows", "title": "Between windows", "langs": ["en", "tr"]}, {"id": "12a-offline-broadcasting", "title": "Offline, broadcasting", "langs": ["en", "tr"]}, {"id": "12b-offline-ready", "title": "Offline, idle", "langs": ["en", "tr"]}, {"id": "13-safe-hold", "title": "Safe Hold", "langs": ["en", "tr"]}, {"id": "14-self-test-failed", "title": "Self-test failed", "langs": ["en", "tr"]}, {"id": "15a-ota", "title": "Updating firmware", "langs": ["en", "tr"]}, {"id": "15b-rebooting", "title": "Restarting", "langs": ["en", "tr"]}, {"id": "15c-identify", "title": "Identify", "langs": ["xx"]}];
+const DIST = [0.5, 1, 2, 4, 8];
+let lang = 'en', res = '2x', pick = '09-broadcasting';
+function store(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+function load(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+function file(s){ return 'png/' + res + '/' + (s.langs[0] === 'xx' ? s.id : s.id + '.' + lang) + '.png'; }
+function refresh(){
+  document.querySelectorAll('img[data-id]').forEach(img => {
+    const s = SCREENS.find(x => x.id === img.dataset.id); img.src = file(s);
+    img.closest('.card').querySelector('.fn').textContent = file(s);
+  });
+  drawDistance();
+}
+function seg(id, cb){
+  document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v); });
+}
+seg('lang', v => { lang = v; refresh(); });
+seg('res', v => { res = v; refresh(); });
+const slider = document.getElementById('pxmm');
+slider.value = load('pv-pxmm') || (96 / 25.4).toFixed(2);
+function drawDistance(){
+  const pxmm = +slider.value;
+  document.getElementById('pxmmv').textContent = pxmm.toFixed(2) + ' CSS px per mm';
+  document.getElementById('cardref').style.width = (85.6 * pxmm) + 'px';
+  const s = SCREENS.find(x => x.id === pick);
+  const d = document.getElementById('dist'); d.innerHTML = '';
+  for (const m of DIST){
+    const mm = 32.4 * 0.5 / m;
+    const src = 'png/2x/' + (s.langs[0] === 'xx' ? s.id : s.id + '.' + lang) + '.png';
+    d.insertAdjacentHTML('beforeend', '<figure><img src="' + src + '" style="width:' + (mm * pxmm) + 'px;height:' +
+      (mm * pxmm) + 'px;border-radius:50%" alt=""><figcaption>' + (m < 1 ? (m * 100) + ' cm (admin, up close)' :
+      m + ' m' + (m >= 4 ? ' (back rows)' : m >= 2 ? ' (middle rows)' : ' (front row)')) + '</figcaption></figure>');
+  }
+}
+slider.oninput = () => { store('pv-pxmm', slider.value); drawDistance(); };
+const scr = document.getElementById('scr');
+for (const id of ['09-broadcasting', '10-broadcasting-qr', '08-ready-next', '13-safe-hold', '04-pairing', '12a-offline-broadcasting']){
+  const s = SCREENS.find(x => x.id === id);
+  scr.insertAdjacentHTML('beforeend', '<button data-v="' + id + '"' + (id === pick ? ' class="on"' : '') + '>' + s.title + '</button>');
+}
+seg('scr', v => { pick = v; drawDistance(); });
+refresh();
+</script></body></html>

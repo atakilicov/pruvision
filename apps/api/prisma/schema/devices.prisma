@@ -1,0 +1,143 @@
+// Module: devices (Physical Masters)
+
+enum MasterState {
+  PROVISIONING
+  CONNECTING
+  CONFIG_SYNC
+  READY
+  BROADCASTING
+  OFFLINE_OPERATION
+  SAFE_HOLD
+  DECOMMISSIONED
+}
+
+enum DeviceAlertType {
+  DEVICE_OFFLINE
+  SAFE_HOLD
+  OTA_FAILED
+}
+
+enum DeviceAlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  CLOSED
+}
+
+enum DeviceCommandType {
+  SESSION_PAUSE
+  SESSION_RESUME
+  SESSION_END
+  RESYNC
+  REBOOT
+  IDENTIFY
+  IDENTIFY_STOP
+}
+
+enum DeviceCommandStatus {
+  PENDING
+  SENT
+  ACKNOWLEDGED
+  FAILED
+  EXPIRED
+}
+
+model PhysicalMaster {
+  id                    String      @id @default(uuid(7)) @db.Uuid
+  institutionId         String      @db.Uuid
+  serialNumber          String      @unique
+  roomId                String?     @db.Uuid
+  state                 MasterState @default(CONNECTING)
+  firmwareVersion       String?
+  hwRevision            String?
+  timeSource            String?
+  lastSeenAt            DateTime?   @db.Timestamptz(3)
+  scheduleVersion       Int?
+  reportedConfigVersion Int?
+  registeredAt          DateTime    @default(now()) @db.Timestamptz(3)
+  decommissionedAt      DateTime?   @db.Timestamptz(3)
+  updatedAt             DateTime    @updatedAt @db.Timestamptz(3)
+
+  certificates DeviceCertificate[]
+  config       DeviceConfig?
+  commands     DeviceCommand[]
+  alerts       DeviceAlert[]
+
+  @@index([institutionId, state])
+  @@index([roomId])
+}
+
+/// Bootstrap request from a device in Provisioning, before it is claimed (UC-14).
+model DeviceEnrolment {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  serialNumber    String
+  pairingCodeHash String
+  csrPem          String
+  firmwareVersion String
+  hwRevision      String?
+  expiresAt       DateTime  @db.Timestamptz(3)
+  claimedAt       DateTime? @db.Timestamptz(3)
+  deviceId        String?   @db.Uuid
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([serialNumber])
+}
+
+model DeviceCertificate {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  deviceId          String    @db.Uuid
+  serialHex         String    @unique
+  fingerprintSha256 String    @unique
+  /// The signed certificate (public), handed to the device once it polls after the claim.
+  pem               String
+  notBefore         DateTime  @db.Timestamptz(3)
+  notAfter          DateTime  @db.Timestamptz(3)
+  revokedAt         DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+
+  device PhysicalMaster @relation(fields: [deviceId], references: [id])
+}
+
+/// Desired configuration; the device reports the applied version in its status.
+model DeviceConfig {
+  deviceId       String   @id @db.Uuid
+  desiredVersion Int      @default(1)
+  txPowerDbm     Int
+  advIntervalMs  Int
+  displayMode    String
+  locale         Locale
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  device PhysicalMaster @relation(fields: [deviceId], references: [id])
+}
+
+model DeviceCommand {
+  id        String              @id @default(uuid(7)) @db.Uuid
+  deviceId  String              @db.Uuid
+  type      DeviceCommandType
+  args      Json?
+  status    DeviceCommandStatus @default(PENDING)
+  error     String?
+  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  sentAt    DateTime?           @db.Timestamptz(3)
+  ackedAt   DateTime?           @db.Timestamptz(3)
+
+  device PhysicalMaster @relation(fields: [deviceId], references: [id])
+
+  @@index([deviceId, status])
+}
+
+model DeviceAlert {
+  id                   String            @id @default(uuid(7)) @db.Uuid
+  institutionId        String            @db.Uuid
+  deviceId             String            @db.Uuid
+  type                 DeviceAlertType
+  status               DeviceAlertStatus @default(OPEN)
+  openedAt             DateTime          @default(now()) @db.Timestamptz(3)
+  acknowledgedAt       DateTime?         @db.Timestamptz(3)
+  acknowledgedByUserId String?           @db.Uuid
+  closedAt             DateTime?         @db.Timestamptz(3)
+
+  device PhysicalMaster @relation(fields: [deviceId], references: [id])
+
+  @@index([institutionId, status])
+}

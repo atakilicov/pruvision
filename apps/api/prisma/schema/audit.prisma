@@ -1,0 +1,25 @@
+// Module: audit (append-only log, NFR-S5). The application DB role gets INSERT/SELECT only.
+
+enum AuditActorType {
+  USER
+  SYSTEM
+  DEVICE
+  INTEGRATION
+}
+
+model AuditEntry {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  /// Null for platform-level entries.
+  institutionId String?        @db.Uuid
+  actorType     AuditActorType
+  actorId       String?        @db.Uuid
+  action        String
+  entityType    String
+  entityId      String?        @db.Uuid
+  data          Json?
+  traceId       String?
+  occurredAt    DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([institutionId, occurredAt])
+  @@index([entityType, entityId])
+}

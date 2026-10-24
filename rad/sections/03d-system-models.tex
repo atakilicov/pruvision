@@ -1,0 +1,206 @@
+\subsection{System Models}\label{sec:models}
+
+This subsection presents the use case model, the analysis object model, the dynamic model and the user-interface navigation of PRUVISION. The same UML models are delivered as the Visual Paradigm project \texttt{RAD\_22COMP1035.vpp}. They represent user-level concepts, not software classes, database tables or components; implementation details will be given in the Software Design Document (SDD).
+
+\subsubsection{Use Case Model}
+
+The use case model is divided into three diagrams by actor group. All 19 use cases described in Section~\ref{sec:usecases} appear in at least one diagram; UC-01 is shared by all actors.
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=0.62\textheight]{figures/01_UseCase_Student_Instructor.pdf}
+\caption{Use case diagram -- Student and Instructor (UC-01 to UC-10).}\label{fig:uc1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=0.55\textheight]{figures/02_UseCase_Institution_Admin.pdf}
+\caption{Use case diagram -- Institution Admin (UC-01, UC-11 to UC-17).}\label{fig:uc2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/03_UseCase_Platform_Admin.pdf}
+\caption{Use case diagram -- Platform administration (UC-01, UC-18, UC-19).}\label{fig:uc3}
+\end{figure}
+
+\subsubsection{Object Model}
+
+The analysis object model of PRUVISION represents the principal domain concepts, their attributes, operations and relationships. The model is divided into two diagrams to improve readability and to distinguish institutional administration from attendance verification.
+
+\textbf{Institutional and academic domain.} Figure~\ref{fig:class1} presents the institutional and academic structure of the system. An \textit{Institution} maintains courses, rooms and institutional memberships. \textit{UserAccount} represents an individual user, while \textit{InstitutionalMembership} defines the user's role and membership status within a particular institution. Courses are associated with students through \textit{Enrollment} relationships and may be assigned to authorised instructors. \textit{DataImportJob} represents institutional data import operations, including field mapping, record validation and import execution. This model supports institutional data isolation and role-based access control without requiring a separate class for every user role.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig06_Class_Institutional_Academic.pdf}
+\caption{Analysis class diagram -- Institutional and academic domain.}\label{fig:class1}
+\end{figure}
+
+\textbf{Attendance and Master domain.} Figure~\ref{fig:class2} illustrates attendance collection and evaluation. An \textit{AttendanceSession} represents a scheduled or active lecture. Each session uses an applicable \textit{AttendancePolicy} (stored as a snapshot) and contains one or more \textit{VerificationWindow} objects. \textit{AttendanceEvidence} represents an individual observation submitted by a student's mobile application (or an additional QR/NFC check). An \textit{AttendanceRecord} represents the evaluated attendance status of a student for a particular session. When the available evidence is insufficient, the record enters the Review Required state; \textit{AttendanceReview} records the instructor's decision and the associated audit information. \textit{AttendanceMaster} is an abstract concept with two specialisations, \textit{PhysicalMaster} and \textit{MobileMaster}; both broadcast attendance identifiers and operate under the same centralised evaluation model.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig07_Class_Attendance_Master.pdf}
+\caption{Analysis class diagram -- Attendance and Master domain.}\label{fig:class2}
+\end{figure}
+
+The main modelling decisions are: (i) Student, Instructor and administrators are roles of a \textit{UserAccount}, not subclasses; (ii) raw evidence and the evaluated record are separate concepts; (iii) the policy is linked to the session as a snapshot so that later changes do not silently alter past results; and (iv) both Master types share one abstract concept, so attendance evaluation is designed only once.
+
+\subsubsection{Dynamic Model}
+
+The dynamic model describes the interactions between system components and the transitions between operational states. Sequence diagrams illustrate selected scenarios; state machine diagrams describe the behaviour of attendance records and Physical Master devices.
+
+\textbf{Automatic attendance.} Figure~\ref{fig:seq1} illustrates the automatic attendance verification process (SCN-01). The Physical Master broadcasts the identifier associated with the active verification window. When the student's mobile application detects the identifier, it submits the observation to the backend. The backend validates the observation against the active session, enrolment information and applicable attendance policy. Accepted observations are stored and evaluated to determine the attendance result. When sufficient valid evidence is available, the record becomes Verified; otherwise the system uses the Review Required status rather than automatically marking the student absent.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig08_Seq_Automatic_Attendance.pdf}
+\caption{Sequence diagram -- Automatic attendance verification (SCN-01).}\label{fig:seq1}
+\end{figure}
+
+\textbf{Offline evidence.} Figure~\ref{fig:seq2} illustrates attendance collection during a temporary internet outage (SCN-03). A Physical Master with a valid synchronised schedule and reliable time continues broadcasting. Student applications store detected observations locally when they cannot reach the backend and resubmit them after connectivity is restored. The backend performs validation and duplicate detection before accepting the evidence; observations whose timing or validity cannot be established are excluded from automatic verification.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig09_Seq_Offline_Evidence_Sync.pdf}
+\caption{Sequence diagram -- Offline attendance evidence synchronisation (SCN-03).}\label{fig:seq2}
+\end{figure}
+
+\textbf{Mobile Master.} Figure~\ref{fig:seq3} describes the interaction between the instructor, the mobile application, the native Bluetooth module, student applications and the backend (SCN-04). The session is prepared from the scheduled course information; the instructor starts it and the application activates BLE advertising, changing the identifier at each window. The instructor may pause, resume or end the session, and the application synchronises the session state with the backend. The design respects platform restrictions such as the possible need to keep the application in the foreground on iOS \cite{appleCB}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig10_Seq_Mobile_Master.pdf}
+\caption{Sequence diagram -- Mobile Master operation (SCN-04).}\label{fig:seq3}
+\end{figure}
+
+\textbf{Attendance record lifecycle.} Figure~\ref{fig:sm-record} defines the principal states of an attendance record. A new record starts in Pending. With sufficient valid evidence it moves to Verified; otherwise it moves to Review Required. Late valid evidence may resolve the record, or an authorised instructor may approve or reject it manually. Manual decisions are recorded in the audit history.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/Fig11_SM_Attendance_Record.pdf}
+\caption{State machine diagram -- Attendance record lifecycle (SCN-01, SCN-02).}\label{fig:sm-record}
+\end{figure}
+
+\textbf{Physical Master states.} Figure~\ref{fig:sm-pm} describes the operational lifecycle of a Physical Master. The device progresses through Provisioning, Connecting, Configuration Sync and Ready; during a scheduled verification window it is Broadcasting. If the network is lost while a valid schedule and reliable time remain available, it continues in Offline Operation. When reliable time or configuration is unavailable, it enters Safe Hold and stops producing time-dependent evidence; normal operation resumes after the conditions are restored.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig12_SM_Physical_Master.pdf}
+\caption{State machine diagram -- Physical Master operational states (SCN-07, SCN-08).}\label{fig:sm-pm}
+\end{figure}
+
+\FloatBarrier
+\subsubsection{User Interface---Navigational Paths and Screen Mock-ups}\label{sec:ui}
+
+PRUVISION has three user interfaces: the mobile app (one app whose screens depend on the user's role), the web administration panel and the Physical Master display. Figures~\ref{fig:nav-mobile} and~\ref{fig:nav-web} show the screens and the navigational paths between them; the labels on the arrows refer to the use cases. All 32 screens are delivered as the navigable mock-up document \texttt{PRUVISION\_UI\_22COMP1035.pdf}, in which every button, row, tab and sidebar item is a link to the screen it opens and each screen lists its use cases and destinations. Figures~\ref{fig:ui-mobile}--\ref{fig:ui-device} show a selection. The mock-ups follow the platform conventions of iOS and macOS (grouped lists, large titles, system colours) so that the interface is familiar, and every screen answers where the user is and how to go back.
+
+\tikzset{
+  scr/.style={draw=iublue,thick,rounded corners=2pt,fill=white,align=center,font=\scriptsize,minimum height=0.85cm,text width=2.45cm,inner sep=2pt},
+  grp/.style={draw=linegray,dashed,rounded corners=4pt,inner sep=6pt},
+  nav/.style={-{Stealth[length=1.8mm]},draw=black!70},
+  tag/.style={font=\tiny,fill=white,inner sep=0.5pt}}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.75cm]
+  % common
+  \node[scr,fill=rowgray] (login) {Login /\\institution select};
+  \node[scr,fill=rowgray,right=1.2cm of login] (onb) {Onboarding:\\permissions + privacy notice};
+  % student
+  \node[scr,below left=1.1cm and -0.6cm of login] (shome) {Student home\\(today's sessions)};
+  \node[scr,below=of shome] (sched) {Weekly schedule};
+  \node[scr,below=of sched] (sdet) {Session detail\\(live window status)};
+  \node[scr,below=of sdet] (addev) {Add evidence\\(QR scan / NFC)};
+  \node[scr,right=of sched] (myatt) {My attendance\\(per course)};
+  \node[scr,below=of myatt] (rdet) {Record detail\\(windows, decision)};
+  \node[scr,below=of rdet] (notif) {Notifications};
+  % instructor
+  \node[scr,right=1.5cm of myatt] (ihome) {Instructor home\\(my sessions)};
+  \node[scr,below=of ihome] (idet) {Session control\\start / end / cancel};
+  \node[scr,below=of idet] (mm) {Mobile Master\\broadcasting};
+  \node[scr,below=of mm] (isum) {Session summary};
+  \node[scr,right=of ihome] (rq) {Review queue};
+  \node[scr,below=of rq] (rdec) {Review decision\\(approve / reject)};
+  \node[scr,below=of rdec] (pol) {Course policy};
+  \node[scr,below=of pol] (rep) {Reports / export};
+  \begin{scope}[on background layer]
+    \node[grp,fit=(shome)(addev)(myatt)(notif),label={[font=\scriptsize\bfseries]above:Student}] {};
+    \node[grp,fit=(ihome)(isum)(rq)(rep),label={[font=\scriptsize\bfseries]above:Instructor}] {};
+  \end{scope}
+  \draw[nav] (login) -- node[tag,above]{first run} (onb);
+  \draw[nav] (login) -- node[tag,left]{UC-01} (shome);
+  \draw[nav] (login.east) -| node[tag,pos=0.75,right]{UC-01} (ihome.north);
+  \draw[nav] (shome) -- node[tag,left]{UC-02} (sched);
+  \draw[nav] (sched) -- (sdet);
+  \draw[nav] (sdet) -- node[tag,left]{UC-04} (addev);
+  \draw[nav] (shome) -| node[tag,pos=0.3,above]{UC-05} (myatt);
+  \draw[nav] (myatt) -- (rdet);
+  \draw[nav] (rdet) -- (notif);
+  \draw[nav] (ihome) -- node[tag,left]{UC-07} (idet);
+  \draw[nav] (idet) -- node[tag,left]{UC-06} (mm);
+  \draw[nav] (mm) -- (isum);
+  \draw[nav] (ihome) -- node[tag,above]{UC-09} (rq);
+  \draw[nav] (rq) -- (rdec);
+  \draw[nav] (rdec) -- node[tag,left]{UC-08} (pol);
+  \draw[nav] (pol) -- node[tag,left]{UC-10} (rep);
+\end{tikzpicture}
+\caption{Navigational paths of the mobile application (student and instructor roles).}\label{fig:nav-mobile}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.55cm and 0.6cm]
+  \node[scr,fill=rowgray] (wlogin) {Login};
+  \node[scr,below=1.0cm of wlogin] (idash) {Institution dashboard};
+  \node[scr,below left=0.7cm and 2.6cm of idash] (users) {Users \& roles};
+  \node[scr,right=of users] (courses) {Courses, rooms,\\timetables};
+  \node[scr,right=of courses] (imp) {Data import:\\upload $\rightarrow$ mapping};
+  \node[scr,right=of imp] (dev) {Physical Masters\\(device list)};
+  \node[scr,below=of imp] (prev) {Validation preview\\$\rightarrow$ commit};
+  \node[scr,below=of dev] (ddet) {Device detail /\\registration};
+  \node[scr,below=of users] (dpol) {Default policies};
+  \node[scr,below=of courses] (irep) {Reports \&\\retention};
+  \node[scr,right=4.2cm of wlogin] (pdash) {Platform dashboard};
+  \node[scr,right=of pdash] (inst) {Institutions};
+  \node[scr,below=1.0cm of inst] (fw) {Firmware releases\\\& device fleet};
+  \begin{scope}[on background layer]
+    \node[grp,fit=(idash)(users)(dev)(dpol)(ddet),label={[font=\scriptsize\bfseries]below:Institution Admin}] {};
+    \node[grp,fit=(pdash)(inst)(fw),label={[font=\scriptsize\bfseries]above:System Admin / Superadmin}] {};
+  \end{scope}
+  \draw[nav] (wlogin) -- node[tag,right]{UC-01} (idash);
+  \draw[nav] (wlogin) -- node[tag,above]{UC-01} (pdash);
+  \draw[nav] (idash.south) -- ++(0,-0.35) -| node[tag,pos=0.8,left]{UC-11} (users.north);
+  \draw[nav] (idash.south) -- ++(0,-0.35) -| node[tag,pos=0.8,left]{UC-12} (courses.north);
+  \draw[nav] (idash.south) -- ++(0,-0.35) -| node[tag,pos=0.8,left]{UC-13} (imp.north);
+  \draw[nav] (idash.south) -- ++(0,-0.35) -| node[tag,pos=0.8,left]{UC-14/15} (dev.north);
+  \draw[nav] (imp) -- (prev);
+  \draw[nav] (dev) -- (ddet);
+  \draw[nav] (users) -- node[tag,left]{UC-16} (dpol);
+  \draw[nav] (courses) -- node[tag,left]{UC-17} (irep);
+  \draw[nav] (pdash) -- node[tag,above]{UC-19} (inst);
+  \draw[nav] (inst) -- node[tag,right]{UC-18} (fw);
+\end{tikzpicture}}
+\caption{Navigational paths of the web administration panel.}\label{fig:nav-web}
+\end{figure}
+
+\textbf{Physical Master display.} The device display has four content states that follow Figure~\ref{fig:sm-pm}: \emph{Ready} (room name and next session), \emph{Broadcasting} (course code, window number and the session QR code for additional evidence), \emph{Offline Operation} (same content with an offline indicator) and \emph{Safe Hold} (``Attendance unavailable'' message and device identifier).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/ui_mobile_selection.png}
+\caption{Mobile mock-ups (left to right): student home with the live session (S01), session detail with window status (S03), Mobile Master broadcasting (I03) and review decision (I06).}\label{fig:ui-mobile}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/ui_web_selection.png}
+\caption{Web panel mock-ups: institution dashboard with items that need attention (W02) and the Physical Master fleet (W07).}\label{fig:ui-web}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/ui_device_states.png}
+\caption{Physical Master display states (D01): Ready, Broadcasting with the session QR code, Offline Operation and Safe Hold.}\label{fig:ui-device}
+\end{figure}

@@ -1,0 +1,78 @@
+\subsubsection{Scenarios}\label{sec:scenarios}
+
+Scenarios are given for the high-priority and complex use cases, following the format of Bruegge and Dutoit \cite{bruegge2010}. Trivial use cases (e.g., UC-01, UC-02) have no separate scenario. The people below are fictional. In all scenarios the course policy is four verification windows with three required.
+
+\newcommand{\scenario}[4]{%
+\begin{table}[H]
+\small\setstretch{1.1}
+\caption{Scenario #1}\label{tab:#1}
+\begin{tabularx}{\textwidth}{@{}P{3.2cm}L@{}}
+\toprule
+\textbf{Scenario} & \textbf{#1 -- #2} \\
+\textbf{Participating actor instances} & #3 \\
+\midrule
+\textbf{Flow of events} & \flowlist{#4} \\
+\bottomrule
+\end{tabularx}
+\end{table}}
+
+\scenario{SCN-01}{Automatic attendance in a classroom (UC-03)}
+{\textit{elif:Student}, \textit{drKaya:Instructor}; Physical Master of room B-204}
+{\item At 09:00 the COMP4902 session in room B-204 becomes Active; the Physical Master shows ``COMP4902 -- Window 1'' and starts broadcasting the identifier of window 1.
+ \item Elif enters the classroom with the PRUVISION app open. The app detects the identifier and sends an evidence item; the backend validates and stores it.
+ \item The same happens in windows 2, 3 and 4. Elif's app shows ``4 of 4 windows recorded''.
+ \item At 09:50 the session ends. The backend evaluates all records with the session's policy snapshot: Elif has 4 valid windows ($\geq$ 3), so her record becomes Verified.
+ \item Elif receives a notification; Dr.~Kaya's session summary shows the number of verified students and the number of records in review.}
+
+\scenario{SCN-02}{Insufficient evidence and instructor review (UC-03, UC-09)}
+{\textit{can:Student}, \textit{drKaya:Instructor}}
+{\item Can attends COMP4902, but his phone runs out of battery after window 1; no evidence is received for windows 2--4.
+ \item At the end of the session the backend finds 1 valid window ($<$ 3) and sets Can's record to Review Required instead of absent; Dr.~Kaya is notified.
+ \item Can tells Dr.~Kaya after the lecture that he was present.
+ \item Dr.~Kaya opens the review queue, sees the evidence summary (window 1 only) and approves the record with the reason ``Present, phone battery empty -- confirmed in class''.
+ \item The backend stores the review, sets the record to Manually Approved and writes an audit entry; Can is notified.}
+
+\scenario{SCN-03}{Offline evidence synchronisation (UC-03)}
+{\textit{elif:Student}; Physical Master of room B-204}
+{\item During the session, the campus internet connection fails. The Physical Master has a synchronised schedule and reliable time, so it continues broadcasting in Offline Operation.
+ \item Elif's app detects the identifiers of windows 2 and 3 but cannot reach the backend; it stores both observations in its local queue with unique event IDs.
+ \item Connectivity returns during window 4. The app submits the queued items and the new one.
+ \item The backend checks each event ID, ignores a duplicate that had been partly sent before, validates identifier and timing, and stores the evidence.
+ \item The record is evaluated as Verified. Observations whose timing could not be established would have been excluded from automatic verification.}
+
+\scenario{SCN-04}{Mobile Master session in a room without a device (UC-06, UC-07)}
+{\textit{drAydin:Instructor}, \textit{zeynep:Student}}
+{\item Dr.~Aydın's MATH1101 session is moved to room A-110, which has no Physical Master. The session's attendance mode is changed to Mobile Master (UC-07).
+ \item At the start of the lecture he opens the session in the app and presses Start; the app downloads the session plan and starts BLE advertising. On his iPhone, the app warns that it must stay in the foreground.
+ \item Zeynep's app detects the identifier and sends evidence for windows 1 and 2.
+ \item Dr.~Aydın pauses the session during a 10-minute break; advertising stops and the pause is recorded. He resumes after the break and windows 3 and 4 are broadcast.
+ \item He ends the session; the backend evaluates the records and the app shows the summary.}
+
+\scenario{SCN-05}{Additional evidence with a QR code (UC-04)}
+{\textit{mert:Student}, \textit{drKaya:Instructor}}
+{\item Mert's Android phone has Bluetooth scanning disabled by a system setting he cannot change during the lecture; his app shows that no window has been detected.
+ \item Dr.~Kaya has enabled additional evidence for the session. Mert walks to the Physical Master, selects ``Add evidence'' and scans the QR code on its display.
+ \item The backend checks that the code belongs to room B-204 and the current window and stores the evidence with source QR\_CODE.
+ \item Mert repeats this in the following windows; at the end his record is evaluated normally.}
+
+\scenario{SCN-06}{Importing a new term's data (UC-13)}
+{\textit{ayse:InstitutionAdmin}; \textit{SIS:ExternalInformationSystem}}
+{\item Ayşe exports the term's course list and enrolments from the university's SIS as an XLSX file and uploads it to PRUVISION.
+ \item The system proposes a column mapping; Ayşe corrects the column ``Ders Kodu'' to map to Course code.
+ \item The system validates 1,250 rows: 1,238 are valid and 12 refer to unknown student numbers.
+ \item Ayşe commits the valid rows. The system creates the enrolments and shows a summary with the 12 skipped rows, which Ayşe downloads to correct in the SIS.}
+
+\scenario{SCN-07}{Registering a new Physical Master (UC-14)}
+{\textit{ayse:InstitutionAdmin}; new Physical Master}
+{\item A technician mounts a new Physical Master in room B-204 and connects it to USB power. The device starts in Provisioning and shows its serial number and a pairing code.
+ \item Ayşe registers the device in the web panel with the serial number and pairing code and assigns it to room B-204.
+ \item The backend binds the device to the institution and the room and issues device credentials.
+ \item The device connects to the campus Wi-Fi and the MQTT broker, synchronises schedule, policy and time, and moves to Ready.
+ \item The web panel shows the device online; at the next scheduled session it starts broadcasting automatically.}
+
+\scenario{SCN-08}{Physical Master without reliable time (UC-15)}
+{\textit{ayse:InstitutionAdmin}; Physical Master of room B-204}
+{\item After a power cut, the Physical Master restarts while the campus network is still unavailable. It has no reliable time source, so it cannot know which identifier is valid.
+ \item The device enters Safe Hold: it stops broadcasting and shows ``Attendance unavailable -- please inform the instructor'' on its display.
+ \item The backend notices that the device has not reported for longer than the configured limit and alerts Ayşe. Instructors in the room can switch the session to Mobile Master mode or enable QR evidence.
+ \item When the network returns, the device reconnects, synchronises time and configuration and returns to Ready; the alert is closed automatically.}

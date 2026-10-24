@@ -1,0 +1,78 @@
+// Module: import (institutional data import, UC-13)
+
+enum ImportEntityType {
+  USERS
+  COURSES
+  ROOMS
+  ENROLLMENTS
+}
+
+enum ImportSource {
+  CSV_FILE
+  XLSX_FILE
+  API_JSON
+}
+
+enum ImportStatus {
+  UPLOADED
+  MAPPING_PROPOSED
+  VALIDATING
+  VALIDATED
+  COMMITTING
+  COMMITTED
+  FAILED
+  CANCELLED
+}
+
+enum ImportRowStatus {
+  VALID
+  INVALID
+  COMMITTED
+  SKIPPED
+}
+
+model DataImportJob {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  institutionId    String           @db.Uuid
+  entityType       ImportEntityType
+  source           ImportSource
+  status           ImportStatus     @default(UPLOADED)
+  fileName         String?
+  storageKey       String?
+  detectedColumns  String[]
+  /// Source column -> PRUVISION field.
+  mapping          Json?
+  totalRows        Int              @default(0)
+  validRows        Int              @default(0)
+  invalidRows      Int              @default(0)
+  committedRows    Int              @default(0)
+  skippedRows      Int              @default(0)
+  /// Integration imports may commit as soon as validation is done (api-design §6.8).
+  autoCommit       Boolean          @default(false)
+  /// Error code when FAILED.
+  error            String?
+  createdByUserId  String?          @db.Uuid
+  integrationKeyId String?          @db.Uuid
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+  committedAt      DateTime?        @db.Timestamptz(3)
+
+  rows ImportRow[]
+
+  @@index([institutionId, createdAt])
+}
+
+model ImportRow {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  jobId      String          @db.Uuid
+  rowNumber  Int
+  raw        Json
+  normalised Json?
+  status     ImportRowStatus
+  errors     Json?
+
+  job DataImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, rowNumber])
+  @@index([jobId, status])
+}

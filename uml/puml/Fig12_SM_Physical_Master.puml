@@ -1,0 +1,43 @@
+@startuml Fig12_SM_Physical_Master
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+
+state "Provisioning" as Provisioning
+Provisioning : do / await registration by Institution Admin
+state "Connecting" as Connecting
+Connecting : do / establish network connection
+state "Configuration Sync" as ConfigSync
+ConfigSync : do / synchronize schedule, policy and time
+state "Ready" as Ready
+Ready : do / report status
+state "Broadcasting" as Broadcasting
+Broadcasting : do / broadcast window identifier
+state "Offline Operation" as OfflineOperation
+OfflineOperation : do / broadcast scheduled windows
+OfflineOperation : do / retry connection
+state "Safe Hold" as SafeHold
+SafeHold : entry / stop broadcasting
+SafeHold : do / display fault on screen
+
+[*] --> Provisioning : power on
+Provisioning --> Connecting : device registered
+Connecting --> ConfigSync : connection established
+Connecting --> SafeHold : connection timeout [no valid schedule or reliable time]
+ConfigSync --> Ready : synchronization completed
+ConfigSync --> SafeHold : synchronization failed [no valid configuration]
+Ready --> Broadcasting : verification window starts
+Broadcasting --> Ready : verification window ends
+Ready --> OfflineOperation : connection lost [valid schedule and reliable time]
+Broadcasting --> OfflineOperation : connection lost [valid schedule and reliable time]
+OfflineOperation --> ConfigSync : connection restored
+OfflineOperation --> SafeHold : time or schedule invalid
+SafeHold --> Connecting : conditions restored
+Ready --> [*] : device decommissioned
+@enduml

@@ -1,0 +1,39 @@
+@startuml 01_UseCase_Student_Instructor
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+left to right direction
+
+actor "Student" as Student
+actor "Instructor" as Instructor
+rectangle "PRUVISION Platform" {
+  usecase "UC-01\nAuthenticate User" as UC01
+  usecase "UC-02\nView Course Schedule" as UC02
+  usecase "UC-03\nParticipate in Automatic Attendance" as UC03
+  usecase "UC-04\nSubmit Additional Attendance Evidence" as UC04
+  usecase "UC-05\nView Personal Attendance Records" as UC05
+  usecase "UC-06\nOperate Mobile Master" as UC06
+  usecase "UC-07\nManage Assigned Attendance Sessions" as UC07
+  usecase "UC-08\nConfigure Course Attendance Policy" as UC08
+  usecase "UC-09\nReview and Override Attendance Results" as UC09
+  usecase "UC-10\nView and Export Course Attendance Reports" as UC10
+}
+Student -- UC01
+Student -- UC02
+Student -- UC03
+Student -- UC04
+Student -- UC05
+Instructor -- UC01
+Instructor -- UC02
+Instructor -- UC06
+Instructor -- UC07
+Instructor -- UC08
+Instructor -- UC09
+Instructor -- UC10
+@enduml

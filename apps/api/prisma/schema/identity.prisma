@@ -1,0 +1,145 @@
+// Module: identity (accounts, credentials, memberships, roles, tokens, phone binding)
+
+enum InstitutionRole {
+  STUDENT
+  INSTRUCTOR
+  INSTITUTION_ADMIN
+}
+
+enum PlatformRole {
+  SYSTEM_ADMIN
+  SUPERADMIN
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  INACTIVE
+}
+
+model UserAccount {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  email            String    @unique // stored lower-case
+  fullName         String
+  locale           Locale?
+  passwordHash     String?
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime? @db.Timestamptz(3)
+  disabledAt       DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+
+  memberships    Membership[]
+  platformRoles  PlatformRoleAssignment[]
+  refreshTokens  RefreshToken[]
+  passwordResets PasswordReset[]
+  deviceBindings StudentDeviceBinding[]
+}
+
+model Membership {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  institutionId String            @db.Uuid
+  userId        String            @db.Uuid
+  roles         InstitutionRole[]
+  status        MembershipStatus  @default(INVITED)
+  /// Institution-specific number, e.g. student number used by imports.
+  memberNumber  String?
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @db.Timestamptz(3)
+
+  user UserAccount @relation(fields: [userId], references: [id])
+
+  @@unique([institutionId, userId])
+  @@unique([institutionId, memberNumber])
+  @@index([institutionId, status])
+}
+
+model PlatformRoleAssignment {
+  userId    String       @db.Uuid
+  role      PlatformRole
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+
+  user UserAccount @relation(fields: [userId], references: [id])
+
+  @@id([userId, role])
+}
+
+model Invitation {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  /// Null for platform (System Admin) invitations.
+  institutionId   String?           @db.Uuid
+  email           String
+  roles           InstitutionRole[]
+  platformRole    PlatformRole?
+  tokenHash       String            @unique
+  invitedByUserId String?           @db.Uuid
+  expiresAt       DateTime          @db.Timestamptz(3)
+  acceptedAt      DateTime?         @db.Timestamptz(3)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([email])
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user UserAccount @relation(fields: [userId], references: [id])
+}
+
+model RefreshToken {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  userId          String    @db.Uuid
+  /// All tokens created by rotation from one login share a family.
+  familyId        String    @db.Uuid
+  tokenHash       String    @unique
+  institutionId   String?   @db.Uuid
+  membershipId    String?   @db.Uuid
+  deviceBindingId String?   @db.Uuid
+  /// Phone that logged in (mobile only); needed to bind when switching context.
+  installationId  String?
+  platform        MobileOS?
+  expiresAt       DateTime  @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
+  replacedById    String?   @db.Uuid
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  user UserAccount @relation(fields: [userId], references: [id])
+
+  @@index([familyId])
+  @@index([userId])
+}
+
+/// The one registered phone of a student (NFR-S2). Only one row per user has revokedAt = null.
+model StudentDeviceBinding {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @db.Uuid
+  installationId String
+  platform       MobileOS
+  model          String?
+  boundAt        DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt      DateTime? @db.Timestamptz(3)
+
+  user UserAccount @relation(fields: [userId], references: [id])
+
+  @@index([userId, revokedAt])
+}
+
+model IntegrationApiKey {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  institutionId   String    @db.Uuid
+  name            String
+  keyPrefix       String
+  keyHash         String    @unique
+  scopes          String[]
+  createdByUserId String    @db.Uuid
+  lastUsedAt      DateTime? @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([institutionId])
+}

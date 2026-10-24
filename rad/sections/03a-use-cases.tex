@@ -1,0 +1,217 @@
+\subsubsection{Use Cases}\label{sec:usecases}
+
+The 19 use cases below are grouped by actor, as in the use case diagrams (Figures~\ref{fig:uc1}--\ref{fig:uc3}). Priorities are \textbf{High} (the system is not usable without it), \textbf{Medium} (needed for a complete prototype) and \textbf{Low} (can be simplified if time is short). In the main flows, steps alternate between the actor and the system. The Physical Master and the student app are system components, not actors.
+
+\ucgroup{Common use case}
+
+\usecase{UC-01}{Authenticate User}{High}
+{All users (Student, Instructor, Institution Admin, System Admin, Superadmin)}
+{The user has an account and at least one active institutional membership (or a platform role).}
+{\item User opens the mobile app or web panel and enters institutional e-mail and password.
+ \item System validates the credentials and the status of the user's memberships.
+ \item If the user belongs to more than one institution, system lists them and the user selects one.
+ \item System creates a session token containing the user's roles in the selected institution.
+ \item System displays the home screen of the user's role.}
+{\textbf{2a.} Wrong credentials: system shows an error; after five consecutive failures the account is locked for 15 minutes. \textbf{2b.} Membership inactive: system denies access and shows the institution contact. \textbf{1a.} Forgotten password: user requests a reset link that is sent to the registered e-mail.}
+{The user is authenticated and can perform only the actions allowed by his/her role.}
+
+\ucgroup{Student and Instructor use cases}
+
+\usecase{UC-02}{View Course Schedule}{Medium}
+{Student, Instructor}
+{The user is authenticated (UC-01).}
+{\item User opens the schedule screen.
+ \item System lists the sessions of the current week with course, room, time and attendance mode (Physical Master or Mobile Master).
+ \item User selects a session.
+ \item System shows the session detail: number of verification windows, session state and, for students, the current attendance status.}
+{\textbf{2a.} The user has no courses: system shows an empty state with the institution contact.}
+{None (read-only).}
+
+\usecase{UC-03}{Participate in Automatic Attendance}{High}
+{Student}
+{The student is enrolled in the course, authenticated on one registered phone, Bluetooth and required permissions are granted, and the session is active.}
+{\item Student attends the lecture with the PRUVISION app running (in the foreground where the operating system requires it).
+ \item System (active Master) broadcasts the identifier of the current verification window.
+ \item Student app detects the identifier and records the observation time.
+ \item Student app submits the evidence to the backend.
+ \item System validates the evidence against session, enrolment, window and identifier, checks duplicates and stores it.
+ \item Steps 2--5 repeat for each verification window.
+ \item When the session ends, system evaluates the evidence with the session's policy snapshot.
+ \item System sets the attendance record to Verified and notifies the student.}
+{\textbf{3a.} Bluetooth is off or permission is missing: the app asks the student to enable it. \textbf{4a.} No internet connection: the app queues the evidence locally and resubmits it later (SCN-03). \textbf{5a.} Invalid identifier, window or enrolment: system rejects the evidence. \textbf{8a.} Valid evidence below the required count: system sets the record to Review Required and notifies the instructor (SCN-02); the record is never set to absent automatically.}
+{An attendance record exists for the student and session, with status Verified or Review Required.}
+
+\usecase{UC-04}{Submit Additional Attendance Evidence}{Medium}
+{Student}
+{The instructor has enabled additional evidence for the session; the session is active or the student's record is Review Required for the current session.}
+{\item Student opens the session detail and selects ``Add evidence''.
+ \item System opens the camera (QR) or NFC reader.
+ \item Student scans the QR code shown on the Physical Master display or instructor's screen, or taps the room's NFC tag.
+ \item System checks that the code belongs to the room and the current verification window and stores the evidence with source QR\_CODE or NFC\_TAG.
+ \item System re-evaluates the record and shows the updated status.}
+{\textbf{4a.} Code expired or for another room: system rejects it and explains why. \textbf{4b.} Additional evidence was already used for this window: system ignores the duplicate.}
+{The new evidence is linked to the student's attendance record.}
+
+\usecase{UC-05}{View Personal Attendance Records}{Medium}
+{Student}
+{The student is authenticated.}
+{\item Student opens ``My attendance''.
+ \item System shows, per course, the attendance ratio and the status of each session record.
+ \item Student selects a record.
+ \item System shows the window-by-window evidence summary (time and source only) and any instructor decision with its reason.}
+{\textbf{2a.} No records yet: system shows an empty state.}
+{None (read-only).}
+
+\usecase{UC-06}{Operate Mobile Master}{High}
+{Instructor}
+{The instructor is assigned to the session, Mobile Master mode is allowed for the course and the phone supports BLE advertising.}
+{\item Instructor opens the scheduled session in the app.
+ \item System downloads the session plan (windows and identifiers).
+ \item Instructor starts the session.
+ \item System marks the session Active and starts BLE advertising on the phone.
+ \item System changes the advertised identifier at each verification window and shows live counts of received evidence.
+ \item Instructor ends the session.
+ \item System stops advertising, ends the session, evaluates the records and shows the summary.}
+{\textbf{2a.} The phone cannot advertise: system offers QR additional evidence instead. \textbf{4a.} iOS: system warns that the app must stay in the foreground while broadcasting \cite{appleCB}. \textbf{5a.} Instructor pauses the session: system stops advertising and records the pause; on resume it restarts advertising (SCN-04).}
+{The session is Ended and all its records are evaluated.}
+
+\usecase{UC-07}{Manage Assigned Attendance Sessions}{High}
+{Instructor}
+{The instructor is assigned to the course.}
+{\item Instructor opens the list of his/her sessions.
+ \item System lists sessions with state (Scheduled, Active, Paused, Ended) and attendance mode.
+ \item Instructor selects a session and an action: start or end early, cancel (e.g., public holiday), change the room or the attendance mode for that session, or enable additional evidence.
+ \item System validates the action against the session state and applies it.
+ \item System records the action in the audit trail and notifies affected students if the session is cancelled or moved.}
+{\textbf{4a.} The new room has no registered Physical Master: system suggests Mobile Master mode.}
+{The session data is updated and auditable.}
+
+\usecase{UC-08}{Configure Course Attendance Policy}{Medium}
+{Instructor}
+{The instructor is assigned to the course; an institutional default policy exists (UC-16).}
+{\item Instructor opens the course policy.
+ \item System shows the current policy and the limits allowed by the institution.
+ \item Instructor changes the number of windows, required count, time tolerance or whether additional evidence is allowed.
+ \item System validates the values (e.g., required count $\leq$ window count, within institutional limits).
+ \item System saves a new policy version that applies only to sessions that have not started yet.}
+{\textbf{4a.} Invalid values: system highlights the fields and does not save.}
+{A new policy version is active for future sessions.}
+
+\usecase{UC-09}{Review and Override Attendance Results}{High}
+{Instructor}
+{At least one record of the instructor's sessions is Review Required.}
+{\item Instructor opens the review queue.
+ \item System lists Review Required records with the window-by-window evidence summary.
+ \item Instructor selects a record and chooses Approve or Reject, entering a mandatory reason.
+ \item System stores an AttendanceReview, sets the record to Manually Approved or Rejected and writes an audit entry.
+ \item System notifies the student of the decision.}
+{\textbf{3a.} Late valid evidence arrives before the decision: system re-evaluates and may set the record to Verified, removing it from the queue. \textbf{3b.} Bulk decision: instructor selects several records and applies the same decision and reason.}
+{Every reviewed record has an auditable manual decision.}
+
+\usecase{UC-10}{View and Export Course Attendance Reports}{Medium}
+{Instructor}
+{The instructor is assigned to the course.}
+{\item Instructor selects a course and a date range.
+ \item System shows per-student attendance ratios and per-session status counts.
+ \item Instructor chooses export (CSV or PDF).
+ \item System generates the file with only the data the instructor is allowed to see and logs the export.}
+{\textbf{2a.} Students below the institutional attendance threshold are highlighted.}
+{The report file is downloaded; the export is logged.}
+
+\ucgroup{Institution Admin use cases}
+
+\usecase{UC-11}{Manage Institutional Users and Roles}{High}
+{Institution Admin}
+{The admin is authenticated for the institution.}
+{\item Admin opens the users page and searches or filters users.
+ \item System lists users with their roles and membership status.
+ \item Admin creates (invites) a user, changes roles (Student, Instructor, Institution Admin) or deactivates a membership.
+ \item System validates the change and applies it.
+ \item System writes an audit entry and, for invitations, e-mails an activation link.}
+{\textbf{4a.} Removing the last active Institution Admin is rejected. \textbf{4b.} E-mail already used: the existing account receives a new membership instead of a duplicate account.}
+{User memberships and roles are updated.}
+
+\usecase{UC-12}{Manage Courses, Rooms and Timetables}{High}
+{Institution Admin}
+{The admin is authenticated for the institution.}
+{\item Admin creates or edits courses, rooms and the academic calendar.
+ \item Admin assigns instructors to courses and defines weekly time slots and rooms.
+ \item System checks room and instructor conflicts.
+ \item System generates the attendance sessions of the term from the timetable and calendar.}
+{\textbf{3a.} Conflict found: system shows the conflicting sessions and does not save until resolved.}
+{Courses, rooms and sessions exist for the term.}
+
+\usecase{UC-13}{Import and Synchronize Institutional Data}{Medium}
+{Institution Admin, External Information System}
+{An export file (CSV/XLSX) or an import endpoint of the external system is available.}
+{\item Admin uploads the file or triggers an import from the external system.
+ \item System reads the data and proposes a mapping between source columns and PRUVISION fields.
+ \item Admin confirms or corrects the mapping.
+ \item System validates every row and shows a preview with valid rows and errors.
+ \item Admin commits the valid rows.
+ \item System creates or updates users, courses and enrolments and shows an import summary.}
+{\textbf{4a.} All rows invalid: commit is disabled. \textbf{6a.} A row refers to an unknown course: it is skipped and listed in the summary.}
+{A DataImportJob with its result is stored; valid data is imported.}
+
+\usecase{UC-14}{Register and Assign Physical Master}{High}
+{Institution Admin}
+{A new Physical Master is powered on in provisioning mode and shows a pairing code.}
+{\item Admin opens ``Devices'' and selects ``Register device''.
+ \item Admin enters the serial number and pairing code shown on the device and selects a room.
+ \item System verifies the code, binds the device to the institution and room and issues device credentials.
+ \item System (device) connects to the backend, synchronises schedule, policy and time, and becomes Ready.
+ \item System shows the device as online with its room and firmware version.}
+{\textbf{3a.} Wrong or expired pairing code: system rejects the registration. \textbf{4a.} The device cannot connect: it stays in Connecting and the admin sees a warning (SCN-07).}
+{The Physical Master is registered, assigned to a room and ready.}
+
+\usecase{UC-15}{Configure and Monitor Physical Master}{Medium}
+{Institution Admin}
+{At least one Physical Master is registered.}
+{\item Admin opens the device list.
+ \item System shows each device's state (Ready, Broadcasting, Offline Operation, Safe Hold), last contact time and firmware version.
+ \item Admin selects a device and changes its configuration (e.g., transmit power, display content) or requests a re-synchronisation.
+ \item System sends the configuration to the device and confirms when it is applied.}
+{\textbf{2a.} A device enters Safe Hold or is offline longer than the configured limit: system alerts the admin (SCN-08). \textbf{4a.} Device offline: configuration is queued and applied after reconnection.}
+{Device configuration and status are up to date.}
+
+\usecase{UC-16}{Configure Default Attendance Policies}{Medium}
+{Institution Admin}
+{The admin is authenticated for the institution.}
+{\item Admin opens the default policy settings.
+ \item Admin sets default window count, required count, tolerance, the limits instructors may use, and the minimum attendance ratio used in reports.
+ \item System validates and saves the defaults for courses without their own policy.}
+{\textbf{3a.} Inconsistent values are rejected.}
+{New default policy values apply to future sessions.}
+
+\usecase{UC-17}{Manage Institutional Reports and Data Retention}{Medium}
+{Institution Admin}
+{The admin is authenticated for the institution.}
+{\item Admin opens institution reports and selects a term, faculty or course.
+ \item System shows attendance statistics and exports them on request.
+ \item Admin sets the retention period for raw evidence and attendance records.
+ \item System schedules deletion or anonymisation of data older than the retention period and logs each run.}
+{\textbf{4a.} A record is under an open review: deletion is postponed until the review is closed.}
+{Reports are available; retention rules are enforced.}
+
+\ucgroup{Platform administration use cases}
+
+\usecase{UC-18}{Maintain Devices and Platform Operations}{Low}
+{System Admin}
+{The user has the System Admin role.}
+{\item System Admin opens the platform dashboard.
+ \item System shows service health, error rates and the device fleet summary of all institutions (no personal data).
+ \item System Admin uploads a signed firmware release and selects a pilot group of devices.
+ \item System distributes the update over the air and reports success or rollback per device.}
+{\textbf{4a.} A device fails to boot the new firmware: it rolls back to the previous image and reports the failure.}
+{Devices run the intended firmware version; operations are logged.}
+
+\usecase{UC-19}{Manage Platform-Wide Administration}{Medium}
+{Superadmin}
+{The user has the Superadmin role.}
+{\item Superadmin opens the institution list.
+ \item Superadmin creates, suspends or reactivates an institution and appoints its first Institution Admin.
+ \item System creates an isolated tenant (or changes its state) and sends the invitation.
+ \item Superadmin manages System Admin accounts and platform-wide settings.
+ \item System records all actions in the platform audit log.}
+{\textbf{2a.} Suspending an institution blocks its users' access but keeps its data until the retention period ends.}
+{Institutions and platform roles are up to date and auditable.}

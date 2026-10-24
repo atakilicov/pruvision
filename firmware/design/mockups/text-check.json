@@ -1,0 +1,1202 @@
+[
+ {
+  "screen": "01-boot",
+  "slot": "boot.word",
+  "key": null,
+  "text": "PRUVISION",
+  "w": 143.6,
+  "max": 176,
+  "out": 74.6,
+  "ok": true
+ },
+ {
+  "screen": "01-boot",
+  "slot": "boot.caption",
+  "key": null,
+  "text": "v1.0.0",
+  "w": 39.3,
+  "max": 140,
+  "out": 45.5,
+  "ok": true
+ },
+ {
+  "screen": "02a-wifi-connecting.en",
+  "slot": "a.title",
+  "key": "wifi.connecting",
+  "text": "Connecting to Wi-Fi",
+  "w": 173.7,
+  "max": 186,
+  "out": 94.4,
+  "ok": true
+ },
+ {
+  "screen": "02a-wifi-connecting.en",
+  "slot": "a.caption",
+  "key": null,
+  "text": "eduroam",
+  "w": 59.4,
+  "max": 116,
+  "out": 85.3,
+  "ok": true
+ },
+ {
+  "screen": "02a-wifi-connecting.tr",
+  "slot": "a.title",
+  "key": "wifi.connecting",
+  "text": "Wi-Fi'ye bağlanıyor",
+  "w": 170.2,
+  "max": 186,
+  "out": 92.8,
+  "ok": true
+ },
+ {
+  "screen": "02a-wifi-connecting.tr",
+  "slot": "a.caption",
+  "key": null,
+  "text": "eduroam",
+  "w": 59.4,
+  "max": 116,
+  "out": 85.3,
+  "ok": true
+ },
+ {
+  "screen": "02b-wifi-none.en",
+  "slot": "a.title",
+  "key": "wifi.none",
+  "text": "No Wi-Fi",
+  "w": 75.9,
+  "max": 186,
+  "out": 53,
+  "ok": true
+ },
+ {
+  "screen": "02b-wifi-none.en",
+  "slot": "a.sub",
+  "key": "retrying",
+  "text": "Retrying…",
+  "w": 73.8,
+  "max": 160,
+  "out": 69.2,
+  "ok": true
+ },
+ {
+  "screen": "02b-wifi-none.en",
+  "slot": "a.caption",
+  "key": null,
+  "text": "eduroam",
+  "w": 59.4,
+  "max": 116,
+  "out": 85.3,
+  "ok": true
+ },
+ {
+  "screen": "02b-wifi-none.tr",
+  "slot": "a.title",
+  "key": "wifi.none",
+  "text": "Wi-Fi yok",
+  "w": 82.8,
+  "max": 186,
+  "out": 55.5,
+  "ok": true
+ },
+ {
+  "screen": "02b-wifi-none.tr",
+  "slot": "a.sub",
+  "key": "retrying",
+  "text": "Yeniden deneniyor…",
+  "w": 146.5,
+  "max": 160,
+  "out": 93.7,
+  "ok": true
+ },
+ {
+  "screen": "02b-wifi-none.tr",
+  "slot": "a.caption",
+  "key": null,
+  "text": "eduroam",
+  "w": 59.4,
+  "max": 116,
+  "out": 85.3,
+  "ok": true
+ },
+ {
+  "screen": "03-time-sync.en",
+  "slot": "a.title",
+  "key": "time.sync",
+  "text": "Syncing time",
+  "w": 113.2,
+  "max": 186,
+  "out": 67.6,
+  "ok": true
+ },
+ {
+  "screen": "03-time-sync.tr",
+  "slot": "a.title",
+  "key": "time.sync",
+  "text": "Saat eşitleniyor",
+  "w": 134.3,
+  "max": 186,
+  "out": 76.7,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.en",
+  "slot": "c.label",
+  "key": "pair.label",
+  "text": "Pairing code",
+  "w": 90.5,
+  "max": 140,
+  "out": 82.9,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.en",
+  "slot": "c.code1",
+  "key": null,
+  "text": "K7Q2",
+  "w": 129.6,
+  "max": 176,
+  "out": 79.2,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.en",
+  "slot": "c.code2",
+  "key": null,
+  "text": "M9XD",
+  "w": 138.3,
+  "max": 160,
+  "out": 89.9,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.en",
+  "slot": "c.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 110,
+  "out": 98.1,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.tr",
+  "slot": "c.label",
+  "key": "pair.label",
+  "text": "Eşleştirme kodu",
+  "w": 115.7,
+  "max": 140,
+  "out": 90.4,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.tr",
+  "slot": "c.code1",
+  "key": null,
+  "text": "K7Q2",
+  "w": 129.6,
+  "max": 176,
+  "out": 79.2,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.tr",
+  "slot": "c.code2",
+  "key": null,
+  "text": "M9XD",
+  "w": 138.3,
+  "max": 160,
+  "out": 89.9,
+  "ok": true
+ },
+ {
+  "screen": "04-pairing.tr",
+  "slot": "c.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 110,
+  "out": 98.1,
+  "ok": true
+ },
+ {
+  "screen": "05a-server-unreachable.en",
+  "slot": "a.title",
+  "key": "server.down",
+  "text": "Server unreachable",
+  "w": 170.7,
+  "max": 186,
+  "out": 93,
+  "ok": true
+ },
+ {
+  "screen": "05a-server-unreachable.en",
+  "slot": "a.sub",
+  "key": "retrying",
+  "text": "Retrying…",
+  "w": 73.8,
+  "max": 160,
+  "out": 69.2,
+  "ok": true
+ },
+ {
+  "screen": "05a-server-unreachable.en",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "05a-server-unreachable.tr",
+  "slot": "a.title",
+  "key": "server.down",
+  "text": "Sunucu erişilemez",
+  "w": 160.1,
+  "max": 186,
+  "out": 88.2,
+  "ok": true
+ },
+ {
+  "screen": "05a-server-unreachable.tr",
+  "slot": "a.sub",
+  "key": "retrying",
+  "text": "Yeniden deneniyor…",
+  "w": 146.5,
+  "max": 160,
+  "out": 93.7,
+  "ok": true
+ },
+ {
+  "screen": "05a-server-unreachable.tr",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "05b-already-registered.en",
+  "slot": "a.title",
+  "key": "registered",
+  "text": "Already registered",
+  "w": 160.9,
+  "max": 186,
+  "out": 88.6,
+  "ok": true
+ },
+ {
+  "screen": "05b-already-registered.en",
+  "slot": "a.sub",
+  "key": "registered.hint",
+  "text": "Remove it in the panel",
+  "w": 157.8,
+  "max": 160,
+  "out": 98.2,
+  "ok": true
+ },
+ {
+  "screen": "05b-already-registered.en",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "05b-already-registered.tr",
+  "slot": "a.title",
+  "key": "registered",
+  "text": "Cihaz zaten kayıtlı",
+  "w": 158.3,
+  "max": 186,
+  "out": 87.4,
+  "ok": true
+ },
+ {
+  "screen": "05b-already-registered.tr",
+  "slot": "a.sub",
+  "key": "registered.hint",
+  "text": "Panelden kaldırın",
+  "w": 123.3,
+  "max": 160,
+  "out": 85,
+  "ok": true
+ },
+ {
+  "screen": "05b-already-registered.tr",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "06a-connecting.en",
+  "slot": "a.title",
+  "key": "connecting",
+  "text": "Connecting to server",
+  "w": 182.9,
+  "max": 186,
+  "out": 98.7,
+  "ok": true
+ },
+ {
+  "screen": "06a-connecting.tr",
+  "slot": "a.title",
+  "key": "connecting",
+  "text": "Sunucuya bağlanıyor",
+  "w": 183.7,
+  "max": 186,
+  "out": 99,
+  "ok": true
+ },
+ {
+  "screen": "06b-config-sync.en",
+  "slot": "a.title",
+  "key": "schedule.sync",
+  "text": "Loading schedule",
+  "w": 154,
+  "max": 186,
+  "out": 85.5,
+  "ok": true
+ },
+ {
+  "screen": "06b-config-sync.tr",
+  "slot": "a.title",
+  "key": "schedule.sync",
+  "text": "Program alınıyor",
+  "w": 142.5,
+  "max": 186,
+  "out": 80.3,
+  "ok": true
+ },
+ {
+  "screen": "07-ready-done.en",
+  "slot": "a.crown",
+  "key": null,
+  "text": "B-204",
+  "w": 45.7,
+  "max": 100,
+  "out": 88.5,
+  "ok": true
+ },
+ {
+  "screen": "07-ready-done.en",
+  "slot": "a.title",
+  "key": "ready.none",
+  "text": "No classes left today",
+  "w": 181.1,
+  "max": 186,
+  "out": 97.8,
+  "ok": true
+ },
+ {
+  "screen": "07-ready-done.en",
+  "slot": "a.caption",
+  "key": null,
+  "text": "17:42",
+  "w": 35.4,
+  "max": 116,
+  "out": 81.9,
+  "ok": true
+ },
+ {
+  "screen": "07-ready-done.tr",
+  "slot": "a.crown",
+  "key": null,
+  "text": "B-204",
+  "w": 45.7,
+  "max": 100,
+  "out": 88.5,
+  "ok": true
+ },
+ {
+  "screen": "07-ready-done.tr",
+  "slot": "a.title",
+  "key": "ready.none",
+  "text": "Bugün ders kalmadı",
+  "w": 172,
+  "max": 186,
+  "out": 93.6,
+  "ok": true
+ },
+ {
+  "screen": "07-ready-done.tr",
+  "slot": "a.caption",
+  "key": null,
+  "text": "17:42",
+  "w": 35.4,
+  "max": 116,
+  "out": 81.9,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.en",
+  "slot": "crown-row",
+  "key": null,
+  "text": "B-204",
+  "w": 71.7,
+  "max": 104,
+  "out": 91.3,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.en",
+  "slot": "b.label",
+  "key": "ready.next",
+  "text": "Next class",
+  "w": 75.6,
+  "max": 156,
+  "out": 68.8,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.en",
+  "slot": "b.number",
+  "key": null,
+  "text": "09:00",
+  "w": 156.6,
+  "max": 176,
+  "out": 89.3,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.en",
+  "slot": "b.title",
+  "key": null,
+  "text": "COMP4902",
+  "w": 101.9,
+  "max": 170,
+  "out": 70.7,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.en",
+  "slot": "b.caption",
+  "key": "until",
+  "text": "until 09:50",
+  "w": 77.1,
+  "max": 136,
+  "out": 81.2,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.tr",
+  "slot": "crown-row",
+  "key": null,
+  "text": "B-204",
+  "w": 71.7,
+  "max": 104,
+  "out": 91.3,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.tr",
+  "slot": "b.label",
+  "key": "ready.next",
+  "text": "Sıradaki ders",
+  "w": 94.8,
+  "max": 156,
+  "out": 74.5,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.tr",
+  "slot": "b.number",
+  "key": null,
+  "text": "09:00",
+  "w": 156.6,
+  "max": 176,
+  "out": 89.3,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.tr",
+  "slot": "b.title",
+  "key": null,
+  "text": "COMP4902",
+  "w": 101.9,
+  "max": 170,
+  "out": 70.7,
+  "ok": true
+ },
+ {
+  "screen": "08-ready-next.tr",
+  "slot": "b.caption",
+  "key": "until",
+  "text": "bitiş 09:50",
+  "w": 76.4,
+  "max": 136,
+  "out": 81.1,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.en",
+  "slot": "w.count",
+  "key": null,
+  "text": "18/24",
+  "w": 48.9,
+  "max": 120,
+  "out": 60.2,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.en",
+  "slot": "w.code",
+  "key": null,
+  "text": "COMP4902",
+  "w": 177.8,
+  "max": 182,
+  "out": 91.1,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.en",
+  "slot": "w.title",
+  "key": null,
+  "text": "Graduation Project I",
+  "w": 143.3,
+  "max": 180,
+  "out": 82.8,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.en",
+  "slot": "w.instr",
+  "key": null,
+  "text": "Dr. Mehmet Kaya",
+  "w": 114.3,
+  "max": 150,
+  "out": 83.6,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.tr",
+  "slot": "w.count",
+  "key": null,
+  "text": "18/24",
+  "w": 48.9,
+  "max": 120,
+  "out": 60.2,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.tr",
+  "slot": "w.code",
+  "key": null,
+  "text": "COMP4902",
+  "w": 177.8,
+  "max": 182,
+  "out": 91.1,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.tr",
+  "slot": "w.title",
+  "key": null,
+  "text": "Bitirme Projesi I",
+  "w": 112.6,
+  "max": 180,
+  "out": 70,
+  "ok": true
+ },
+ {
+  "screen": "09-broadcasting.tr",
+  "slot": "w.instr",
+  "key": null,
+  "text": "Dr. Mehmet Kaya",
+  "w": 114.3,
+  "max": 150,
+  "out": 83.6,
+  "ok": true
+ },
+ {
+  "screen": "09b-broadcasting-long-title.en",
+  "slot": "w.count",
+  "key": null,
+  "text": "18/24",
+  "w": 48.9,
+  "max": 120,
+  "out": 60.2,
+  "ok": true
+ },
+ {
+  "screen": "09b-broadcasting-long-title.en",
+  "slot": "w.code",
+  "key": null,
+  "text": "COMP4902",
+  "w": 177.8,
+  "max": 182,
+  "out": 91.1,
+  "ok": true
+ },
+ {
+  "screen": "09b-broadcasting-long-title.en",
+  "slot": "w.instr2",
+  "key": null,
+  "text": "Dr. Mehmet Kaya",
+  "w": 114.3,
+  "max": 128,
+  "out": 96.7,
+  "ok": true
+ },
+ {
+  "screen": "09b-broadcasting-long-title.tr",
+  "slot": "w.count",
+  "key": null,
+  "text": "18/24",
+  "w": 48.9,
+  "max": 120,
+  "out": 60.2,
+  "ok": true
+ },
+ {
+  "screen": "09b-broadcasting-long-title.tr",
+  "slot": "w.code",
+  "key": null,
+  "text": "COMP4902",
+  "w": 177.8,
+  "max": 182,
+  "out": 91.1,
+  "ok": true
+ },
+ {
+  "screen": "09b-broadcasting-long-title.tr",
+  "slot": "w.instr2",
+  "key": null,
+  "text": "Dr. Mehmet Kaya",
+  "w": 114.3,
+  "max": 128,
+  "out": 96.7,
+  "ok": true
+ },
+ {
+  "screen": "10-broadcasting-qr",
+  "slot": "d.caption",
+  "key": null,
+  "text": "COMP4902",
+  "w": 84.9,
+  "max": 92,
+  "out": 98.2,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.en",
+  "slot": "b.label",
+  "key": "next.check",
+  "text": "Next check",
+  "w": 81.9,
+  "max": 156,
+  "out": 70.6,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.en",
+  "slot": "b.number",
+  "key": null,
+  "text": "09:24",
+  "w": 156.6,
+  "max": 176,
+  "out": 89.3,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.en",
+  "slot": "b.title",
+  "key": null,
+  "text": "COMP4902",
+  "w": 101.9,
+  "max": 170,
+  "out": 70.7,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.en",
+  "slot": "b.caption",
+  "key": null,
+  "text": "B-204",
+  "w": 45.1,
+  "max": 136,
+  "out": 75,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.tr",
+  "slot": "b.label",
+  "key": "next.check",
+  "text": "Sonraki yoklama",
+  "w": 119.6,
+  "max": 156,
+  "out": 83,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.tr",
+  "slot": "b.number",
+  "key": null,
+  "text": "09:24",
+  "w": 156.6,
+  "max": 176,
+  "out": 89.3,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.tr",
+  "slot": "b.title",
+  "key": null,
+  "text": "COMP4902",
+  "w": 101.9,
+  "max": 170,
+  "out": 70.7,
+  "ok": true
+ },
+ {
+  "screen": "11-between-windows.tr",
+  "slot": "b.caption",
+  "key": null,
+  "text": "B-204",
+  "w": 45.1,
+  "max": 136,
+  "out": 75,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.en",
+  "slot": "w.count",
+  "key": null,
+  "text": "18/24",
+  "w": 48.9,
+  "max": 120,
+  "out": 60.2,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.en",
+  "slot": "w.code",
+  "key": null,
+  "text": "COMP4902",
+  "w": 177.8,
+  "max": 182,
+  "out": 91.1,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.en",
+  "slot": "w.title",
+  "key": null,
+  "text": "Graduation Project I",
+  "w": 143.3,
+  "max": 180,
+  "out": 82.8,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.en",
+  "slot": "w.instr",
+  "key": null,
+  "text": "Dr. Mehmet Kaya",
+  "w": 114.3,
+  "max": 150,
+  "out": 83.6,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.tr",
+  "slot": "w.count",
+  "key": null,
+  "text": "18/24",
+  "w": 48.9,
+  "max": 120,
+  "out": 60.2,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.tr",
+  "slot": "w.code",
+  "key": null,
+  "text": "COMP4902",
+  "w": 177.8,
+  "max": 182,
+  "out": 91.1,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.tr",
+  "slot": "w.title",
+  "key": null,
+  "text": "Bitirme Projesi I",
+  "w": 112.6,
+  "max": 180,
+  "out": 70,
+  "ok": true
+ },
+ {
+  "screen": "12a-offline-broadcasting.tr",
+  "slot": "w.instr",
+  "key": null,
+  "text": "Dr. Mehmet Kaya",
+  "w": 114.3,
+  "max": 150,
+  "out": 83.6,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.en",
+  "slot": "crown-row",
+  "key": null,
+  "text": "B-204",
+  "w": 71.7,
+  "max": 104,
+  "out": 91.3,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.en",
+  "slot": "b.label",
+  "key": "ready.next",
+  "text": "Next class",
+  "w": 75.6,
+  "max": 156,
+  "out": 68.8,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.en",
+  "slot": "b.number",
+  "key": null,
+  "text": "09:00",
+  "w": 156.6,
+  "max": 176,
+  "out": 89.3,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.en",
+  "slot": "b.title",
+  "key": null,
+  "text": "COMP4902",
+  "w": 101.9,
+  "max": 170,
+  "out": 70.7,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.en",
+  "slot": "b.caption",
+  "key": "until",
+  "text": "until 09:50",
+  "w": 77.1,
+  "max": 136,
+  "out": 81.2,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.tr",
+  "slot": "crown-row",
+  "key": null,
+  "text": "B-204",
+  "w": 71.7,
+  "max": 104,
+  "out": 91.3,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.tr",
+  "slot": "b.label",
+  "key": "ready.next",
+  "text": "Sıradaki ders",
+  "w": 94.8,
+  "max": 156,
+  "out": 74.5,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.tr",
+  "slot": "b.number",
+  "key": null,
+  "text": "09:00",
+  "w": 156.6,
+  "max": 176,
+  "out": 89.3,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.tr",
+  "slot": "b.title",
+  "key": null,
+  "text": "COMP4902",
+  "w": 101.9,
+  "max": 170,
+  "out": 70.7,
+  "ok": true
+ },
+ {
+  "screen": "12b-offline-ready.tr",
+  "slot": "b.caption",
+  "key": "until",
+  "text": "bitiş 09:50",
+  "w": 76.4,
+  "max": 136,
+  "out": 81.1,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.en",
+  "slot": "a.crown",
+  "key": null,
+  "text": "B-204",
+  "w": 45.7,
+  "max": 100,
+  "out": 88.5,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.en",
+  "slot": "a.title",
+  "key": "safe.title",
+  "text": "Attendance on hold",
+  "w": 169.4,
+  "max": 186,
+  "out": 92.4,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.en",
+  "slot": "a.sub",
+  "key": "safe.hint",
+  "text": "Tell the instructor",
+  "w": 125.2,
+  "max": 160,
+  "out": 85.7,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.en",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.tr",
+  "slot": "a.crown",
+  "key": null,
+  "text": "B-204",
+  "w": 45.7,
+  "max": 100,
+  "out": 88.5,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.tr",
+  "slot": "a.title",
+  "key": "safe.title",
+  "text": "Yoklama alınamıyor",
+  "w": 168.8,
+  "max": 186,
+  "out": 92.2,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.tr",
+  "slot": "a.sub",
+  "key": "safe.hint",
+  "text": "Eğitmene bildirin",
+  "w": 119.8,
+  "max": 160,
+  "out": 83.7,
+  "ok": true
+ },
+ {
+  "screen": "13-safe-hold.tr",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "14-self-test-failed.en",
+  "slot": "a.title",
+  "key": "selftest",
+  "text": "Self-test failed",
+  "w": 127.9,
+  "max": 186,
+  "out": 73.9,
+  "ok": true
+ },
+ {
+  "screen": "14-self-test-failed.en",
+  "slot": "a.sub",
+  "key": "error.code",
+  "text": "Error E21",
+  "w": 63.9,
+  "max": 160,
+  "out": 66.7,
+  "ok": true
+ },
+ {
+  "screen": "14-self-test-failed.en",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "14-self-test-failed.tr",
+  "slot": "a.title",
+  "key": "selftest",
+  "text": "Öz test başarısız",
+  "w": 144.9,
+  "max": 186,
+  "out": 81.4,
+  "ok": true
+ },
+ {
+  "screen": "14-self-test-failed.tr",
+  "slot": "a.sub",
+  "key": "error.code",
+  "text": "Hata E21",
+  "w": 61.9,
+  "max": 160,
+  "out": 66.2,
+  "ok": true
+ },
+ {
+  "screen": "14-self-test-failed.tr",
+  "slot": "a.caption",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 104.4,
+  "max": 116,
+  "out": 95.5,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.en",
+  "slot": "b.label",
+  "key": "ota",
+  "text": "Updating",
+  "w": 66.2,
+  "max": 156,
+  "out": 66.3,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.en",
+  "slot": "b.number",
+  "key": null,
+  "text": "62%",
+  "w": 123,
+  "max": 176,
+  "out": 75.1,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.en",
+  "slot": "b.title",
+  "key": null,
+  "text": "v1.2.0",
+  "w": 52.3,
+  "max": 170,
+  "out": 55.5,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.en",
+  "slot": "b.caption",
+  "key": "ota.keep",
+  "text": "Keep it plugged in",
+  "w": 129,
+  "max": 136,
+  "out": 96.3,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.tr",
+  "slot": "b.label",
+  "key": "ota",
+  "text": "Güncelleniyor",
+  "w": 100.7,
+  "max": 156,
+  "out": 76.4,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.tr",
+  "slot": "b.number",
+  "key": null,
+  "text": "62%",
+  "w": 123,
+  "max": 176,
+  "out": 75.1,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.tr",
+  "slot": "b.title",
+  "key": null,
+  "text": "v1.2.0",
+  "w": 52.3,
+  "max": 170,
+  "out": 55.5,
+  "ok": true
+ },
+ {
+  "screen": "15a-ota.tr",
+  "slot": "b.caption",
+  "key": "ota.keep",
+  "text": "Fişi çekmeyin",
+  "w": 97.6,
+  "max": 136,
+  "out": 86.6,
+  "ok": true
+ },
+ {
+  "screen": "15b-rebooting.en",
+  "slot": "a.title",
+  "key": "restarting",
+  "text": "Restarting",
+  "w": 89.6,
+  "max": 186,
+  "out": 58.1,
+  "ok": true
+ },
+ {
+  "screen": "15b-rebooting.tr",
+  "slot": "a.title",
+  "key": "restarting",
+  "text": "Yeniden başlatılıyor",
+  "w": 170.4,
+  "max": 186,
+  "out": 92.9,
+  "ok": true
+ },
+ {
+  "screen": "15c-identify",
+  "slot": "i.serial",
+  "key": null,
+  "text": "PM-S3-4B1FC4",
+  "w": 135.4,
+  "max": 170,
+  "out": 88.5,
+  "ok": true
+ }
+]

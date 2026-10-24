@@ -1,0 +1,34 @@
+// Module: notifications (in-app list and push tokens)
+
+enum NotificationType {
+  RECORD_VERIFIED
+  REVIEW_REQUIRED
+  REVIEW_DECIDED
+  SESSION_CANCELLED
+  SESSION_MOVED
+  DEVICE_ALERT
+  INVITATION
+}
+
+model Notification {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  institutionId String           @db.Uuid
+  userId        String           @db.Uuid
+  type          NotificationType
+  data          Json
+  readAt        DateTime?        @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+}
+
+model PushToken {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @db.Uuid
+  token      String   @unique
+  platform   MobileOS
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}

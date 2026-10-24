@@ -1,0 +1,48 @@
+menu "PRUVISION"
+
+    config PV_WIFI_SSID
+        string "Wi-Fi SSID (development)"
+        default ""
+        help
+            Development only; production devices get Wi-Fi through local provisioning.
+            Put it in firmware/sdkconfig.local, which is not committed.
+
+    config PV_WIFI_PASSWORD
+        string "Wi-Fi password (development)"
+        default ""
+
+    config PV_API_URL
+        string "API base URL for provisioning"
+        default ""
+        help
+            For example http://192.168.1.20:3000 (development, in sdkconfig.local).
+
+    config PV_NTP_SERVER
+        string "SNTP server"
+        default "pool.ntp.org"
+
+    config PV_TZ
+        string "Display time zone (POSIX TZ)"
+        default "<+03>-3"
+        help
+            Times on the display are local; schedules arrive in UTC.
+            Default is Türkiye (UTC+3, no DST).
+
+    choice PV_LOCALE
+        prompt "Display language until config/desired arrives"
+        default PV_LOCALE_EN
+
+        config PV_LOCALE_EN
+            bool "English"
+        config PV_LOCALE_TR
+            bool "Turkish"
+    endchoice
+
+    config PV_STATUS_LED
+        bool "Light the board's RGB LED with the display state"
+        default n
+        help
+            Off until the external LEDs behind the light gap are fitted: the bare
+            on-board LED is glaring and warm. When off, the LED is cleared at boot.
+
+endmenu

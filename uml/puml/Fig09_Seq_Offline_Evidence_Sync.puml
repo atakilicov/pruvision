@@ -1,0 +1,52 @@
+@startuml Fig09_Seq_Offline_Evidence_Sync
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+autonumber
+
+participant "Physical Master" as PM
+participant "Student Mobile App" as SA
+collections "Local Evidence Queue" as LQ
+participant "PRUVISION API" as API
+database "Data Store" as DS
+
+note over PM, LQ
+  Internet connection is unavailable. The Physical Master holds a valid
+  synchronized schedule and reliable time information.
+end note
+loop for each verification window during the outage
+PM ->> SA: broadcast BLE attendance identifier
+SA -> SA: detect identifier, record observedAt
+SA -> SA: checkConnectivity(): unavailable
+SA -> LQ: enqueue(eventId, windowId, identifier, observedAt)
+end
+== Connectivity restored ==
+SA -> LQ: getPendingObservations()
+LQ --> SA: pending observations
+loop for each pending observation
+SA -> API: submitEvidence(eventId, sessionId, windowId, identifier, observedAt)
+API -> DS: findEvidence(eventId)
+DS --> API: lookup result
+alt duplicate eventId
+API --> SA: acknowledged (duplicate ignored)
+else identifier and timing valid for the window
+API -> DS: store AttendanceEvidence
+API --> SA: accepted
+else timing or validity cannot be established
+API -> DS: store observation excluded from automatic verification
+API --> SA: acknowledged (excluded)
+end
+SA -> LQ: remove(eventId)
+end
+API -> API: re-evaluate affected AttendanceRecords
+note over API, DS
+  Records without sufficient valid evidence
+  move to REVIEW_REQUIRED.
+end note
+@enduml

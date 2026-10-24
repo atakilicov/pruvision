@@ -1,0 +1,89 @@
+// Module: attendance (evidence, records, reviews)
+
+enum AttendanceStatus {
+  PENDING
+  VERIFIED
+  REVIEW_REQUIRED
+  MANUALLY_APPROVED
+  REJECTED
+}
+
+enum EvidenceSource {
+  PHYSICAL_MASTER
+  MOBILE_MASTER
+  QR_CODE
+  NFC_TAG
+}
+
+/// Rejected submissions are not stored (api-design §7.2).
+enum EvidenceStatus {
+  VALID
+  EXCLUDED
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+model AttendanceRecord {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  institutionId    String           @db.Uuid
+  sessionId        String           @db.Uuid
+  /// Denormalised from the session for reporting.
+  courseId         String           @db.Uuid
+  studentUserId    String           @db.Uuid
+  status           AttendanceStatus @default(PENDING)
+  validWindowCount Int              @default(0)
+  evaluatedAt      DateTime?        @db.Timestamptz(3)
+  /// Set by the retention job, which replaces studentUserId with a random ID (UC-17).
+  anonymisedAt     DateTime?        @db.Timestamptz(3)
+  version          Int              @default(1)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+
+  evidence AttendanceEvidence[]
+  reviews  AttendanceReview[]
+
+  @@unique([sessionId, studentUserId])
+  @@index([institutionId, status])
+  @@index([studentUserId, courseId])
+  @@index([institutionId, createdAt])
+}
+
+model AttendanceEvidence {
+  id                  String         @id @default(uuid(7)) @db.Uuid
+  institutionId       String         @db.Uuid
+  recordId            String         @db.Uuid
+  studentUserId       String         @db.Uuid
+  /// Client-generated; makes submission idempotent (NFR-R2).
+  eventId             String         @db.Uuid
+  windowId            String         @db.Uuid
+  windowIndex         Int
+  source              EvidenceSource
+  status              EvidenceStatus
+  exclusionReason     String?
+  observedAt          DateTime       @db.Timestamptz(3)
+  correctedObservedAt DateTime       @db.Timestamptz(3)
+  receivedAt          DateTime       @db.Timestamptz(3)
+  rssi                Int?
+
+  record AttendanceRecord @relation(fields: [recordId], references: [id])
+
+  @@unique([studentUserId, eventId])
+  @@index([recordId])
+}
+
+model AttendanceReview {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  institutionId  String         @db.Uuid
+  recordId       String         @db.Uuid
+  reviewerUserId String         @db.Uuid
+  decision       ReviewDecision
+  reason         String
+  decidedAt      DateTime       @default(now()) @db.Timestamptz(3)
+
+  record AttendanceRecord @relation(fields: [recordId], references: [id])
+
+  @@index([recordId])
+}

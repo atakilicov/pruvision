@@ -1,0 +1,30 @@
+// Module: institution (tenants and institution-wide settings)
+
+enum InstitutionStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Institution {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  name      String
+  slug      String            @unique
+  status    InstitutionStatus @default(ACTIVE)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+
+  settings InstitutionSettings?
+}
+
+model InstitutionSettings {
+  institutionId             String   @id @db.Uuid
+  defaultLocale             Locale   @default(TR)
+  /// IANA zone of timetable times, e.g. a slot at 09:00 local time.
+  timeZone                  String   @default("Europe/Istanbul")
+  evidenceRetentionDays     Int      @default(365)
+  recordRetentionDays       Int      @default(1825)
+  deviceOfflineAlertMinutes Int      @default(15)
+  updatedAt                 DateTime @updatedAt @db.Timestamptz(3)
+
+  institution Institution @relation(fields: [institutionId], references: [id])
+}

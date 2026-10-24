@@ -1,0 +1,49 @@
+@startuml Fig10_Seq_Mobile_Master
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+autonumber
+
+actor "Instructor" as INS
+participant "Instructor Mobile App" as MA
+participant "Native Bluetooth Module" as BLE
+participant "Student Mobile App" as SA
+participant "PRUVISION API" as API
+
+INS -> MA: open scheduled course session
+MA -> API: getSessionPlan(courseId)
+API --> MA: session, verification windows, identifiers
+INS -> MA: startSession()
+MA -> API: startSession(sessionId, masterType = MOBILE)
+API --> MA: session state = ACTIVE
+MA -> BLE: startAdvertising()
+note over MA, BLE
+  On iOS the application may need to remain
+  in the foreground while broadcasting.
+end note
+loop for each verification window while the session is active
+MA -> BLE: setAdvertisingIdentifier(windowIdentifier)
+BLE ->> SA: broadcast BLE attendance identifier
+SA -> API: submitEvidence(sessionId, windowId, identifier, observedAt)
+API --> SA: accepted / rejected
+end
+opt instructor pauses the session
+INS -> MA: pauseSession()
+MA -> BLE: stopAdvertising()
+MA -> API: updateSessionState(PAUSED)
+INS -> MA: resumeSession()
+MA -> BLE: startAdvertising()
+MA -> API: updateSessionState(ACTIVE)
+end
+INS -> MA: endSession()
+MA -> BLE: stopAdvertising()
+MA -> API: endSession(sessionId)
+API -> API: evaluate attendance records
+API --> MA: session attendance summary
+@enduml

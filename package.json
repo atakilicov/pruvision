@@ -1,0 +1,14 @@
+{
+  "name": "pruvision",
+  "private": true,
+  "packageManager": "pnpm@10.13.1",
+  "scripts": {
+    "api:dev": "pnpm --filter @pruvision/api start:dev",
+    "api:test": "pnpm --filter @pruvision/api test",
+    "api:check": "pnpm --filter @pruvision/api check",
+    "web:dev": "pnpm --filter @pruvision/web dev",
+    "web:check": "pnpm --filter @pruvision/web typecheck && pnpm --filter @pruvision/web lint",
+    "web:e2e": "pnpm --filter @pruvision/web test:e2e",
+    "contracts": "pnpm --filter @pruvision/api openapi:export && pnpm --filter @pruvision/contracts generate"
+  }
+}

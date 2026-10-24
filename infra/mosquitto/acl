@@ -1,0 +1,17 @@
+# The API reads and writes every device topic.
+user pruvision-api
+topic readwrite pv/v1/#
+
+# A device (user name = certificate CN = device ID) only sees its own topics.
+pattern read pv/v1/d/%u/schedule
+pattern read pv/v1/d/%u/config/desired
+pattern read pv/v1/d/%u/cmd
+pattern read pv/v1/d/%u/time/res
+pattern read pv/v1/d/%u/ota
+pattern read pv/v1/d/%u/live
+pattern write pv/v1/d/%u/status
+pattern write pv/v1/d/%u/events
+pattern write pv/v1/d/%u/config/reported
+pattern write pv/v1/d/%u/cmd/ack
+pattern write pv/v1/d/%u/time/req
+pattern write pv/v1/d/%u/ota/status

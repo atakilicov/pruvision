@@ -1,0 +1,10 @@
+<plugin
+		id="pruvision.vpbuilder"
+		name="PRUVISION VPP Builder"
+		description="Builds the PRUVISION RAD UML model and diagrams from a spec file"
+		provider="22COMP1035"
+		class="pruvision.vpbuilder.BuilderPlugin">
+	<runtime>
+		<library path="classes" relativePath="true"/>
+	</runtime>
+</plugin>

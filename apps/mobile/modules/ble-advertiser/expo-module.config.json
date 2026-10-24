@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["BleAdvertiserModule"]
+  },
+  "android": {
+    "modules": ["app.pruvision.bleadvertiser.BleAdvertiserModule"]
+  }
+}

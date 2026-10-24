@@ -1,0 +1,95 @@
+\subsection{Nonfunctional Requirements}\label{sec:nfr}
+
+Only the quality attributes and constraints that are specific to an attendance system based on BLE, mobile phones and classroom devices are listed. Each requirement has an identifier and, where possible, a measurable acceptance criterion for the prototype.
+
+\paragraph{Usability}
+\begin{itemize}
+  \item \req{NFR-U1} During a normal session, a student shall not need to interact with the app beyond keeping it running as required by the operating system; the instructor shall not need to call names or collect codes.
+  \item \req{NFR-U2} The first-run onboarding shall explain why Bluetooth, notifications and (on Android 11 and lower) location permissions are needed \cite{androidPerm}, and shall show the privacy notice before any evidence is collected.
+  \item \req{NFR-U3} A student shall reach the status of today's sessions within two taps from the home screen, and the app shall clearly distinguish ``Verified'', ``Review Required'', ``Manually Approved'' and ``Rejected''.
+  \item \req{NFR-U4} The user interfaces shall be available in English and Turkish.
+  \item \req{NFR-U5} The Physical Master display shall show the course code, room and current window, and a clear message in Offline Operation and Safe Hold states.
+\end{itemize}
+
+\paragraph{Reliability}
+\begin{itemize}
+  \item \req{NFR-R1} Missing evidence shall never cause an automatic absent/rejected result; such records shall be set to Review Required (state machine in Figure~\ref{fig:sm-record}).
+  \item \req{NFR-R2} Evidence submission shall be idempotent: resubmitting the same event ID shall not create duplicate evidence.
+  \item \req{NFR-R3} The student app shall keep unsent evidence for at least 24 hours and resubmit it automatically when connectivity returns.
+  \item \req{NFR-R4} A Physical Master with a valid schedule and reliable time shall continue broadcasting during a network outage (Offline Operation); without reliable time it shall stop broadcasting (Safe Hold) rather than produce evidence that cannot be trusted.
+  \item \req{NFR-R5} Firmware updates shall be applied with an A/B scheme so that a device that fails to boot new firmware returns to the previous version.
+  \item \req{NFR-R6} The backend shall be available at least 99\% of scheduled teaching hours during the pilot period.
+\end{itemize}
+
+\paragraph{Performance}
+\begin{itemize}
+  \item \req{NFR-P1} The backend shall acknowledge 95\% of evidence submissions within 2 seconds with 300 students submitting in the same verification window (one large lecture hall).
+  \item \req{NFR-P2} Evaluation of all records of a 300-student session shall finish within 60 seconds after the session ends.
+  \item \req{NFR-P3} An active Master shall advertise often enough that a foreground student app in the same room detects the identifier within the first minute of a verification window in the controlled test (success criterion SC4).
+  \item \req{NFR-P4} Web panel pages with tables of up to 1,000 rows shall load within 3 seconds on a campus network.
+\end{itemize}
+
+\paragraph{Security}
+\begin{itemize}
+  \item \req{NFR-S1} Broadcast identifiers shall change per room, session and window, contain no personal data and be accepted only within the window and its tolerance, so that a copied identifier cannot be reused later.
+  \item \req{NFR-S2} A student account shall be bound to one registered phone at a time; changing the phone shall require re-authentication and be logged.
+  \item \req{NFR-S3} All client--server traffic shall use HTTPS/TLS; Physical Masters shall connect to the MQTT broker over TLS with device-specific credentials.
+  \item \req{NFR-S4} Every query shall be restricted to the user's institution and role (tenant isolation and RBAC); automated tests shall cover cross-tenant access attempts (SC6).
+  \item \req{NFR-S5} Manual decisions, policy changes, exports, role changes and device registrations shall be written to an append-only audit log.
+\end{itemize}
+
+\paragraph{Supportability}
+\begin{itemize}
+  \item \req{NFR-M1} Attendance policy parameters (window count, required count, tolerance) shall be configurable without code changes.
+  \item \req{NFR-M2} The backend shall be organised in separate modules (identity, institution, scheduling, attendance, devices, reporting) so that evidence sources can be added without changing the rule engine.
+  \item \req{NFR-M3} The mobile app shall support the iOS and Android versions available on the test devices; Android~12+ runtime Bluetooth permissions shall be handled \cite{androidPerm}.
+  \item \req{NFR-M4} Physical Master firmware shall be updatable over the air (UC-18).
+\end{itemize}
+
+\paragraph{Implementation}
+\begin{itemize}
+  \item \req{NFR-I1} Mobile app: React Native with native modules for BLE scanning and advertising. Web panel: Next.js. Backend: NestJS with Prisma ORM on a relational database.
+  \item \req{NFR-I2} Physical Master: ESP32-C3 (Wi-Fi and Bluetooth 5 LE \cite{esp32c3}), firmware in ESP-IDF, small SPI display (E-Ink or TFT, final choice after the feasibility experiments), USB-C 5~V power, optional battery-backed real-time clock.
+  \item \req{NFR-I3} Device communication shall use MQTT \cite{mqtt}; mobile and web clients shall use a JSON REST API.
+  \item \req{NFR-I4} The design shall respect iOS background limits on BLE advertising and scanning \cite{appleCB}; continuous background operation shall not be assumed by the rule engine.
+\end{itemize}
+
+\paragraph{External Interface}
+\begin{itemize}
+  \item \req{NFR-E1} \textbf{Import interface:} CSV/XLSX templates for users, courses, rooms and enrolments, with column mapping (UC-13); an import endpoint for external systems shall accept the same structure as JSON.
+  \item \req{NFR-E2} \textbf{Device interface:} MQTT topics per device for schedule, configuration, time synchronisation, status and firmware notifications.
+  \item \req{NFR-E3} \textbf{Radio interface:} BLE advertising packets containing only a PRUVISION service identifier and the rotating window identifier.
+  \item \req{NFR-E4} \textbf{Export interface:} CSV and PDF attendance reports (UC-10, UC-17).
+\end{itemize}
+
+\paragraph{Packaging}
+\begin{itemize}
+  \item \req{NFR-K1} The mobile app shall be distributed for the prototype through the platforms' test distribution channels (e.g., TestFlight and Google Play internal testing), not through public store releases.
+  \item \req{NFR-K2} Backend, broker and web panel shall be packaged as containers that can be deployed on a single server for the pilot.
+  \item \req{NFR-K3} The Physical Master shall be packaged in an ABS enclosure of about $100\times60\times25$~mm with a display window and powered by a standard USB adapter, as in the author's component list of 10 October 2026.
+\end{itemize}
+
+\paragraph{Legal}
+\begin{itemize}
+  \item \req{NFR-L1} \textbf{KVKK.} Personal data shall be processed according to Law No.~6698 \cite{kvkk6698}: a privacy notice shall be shown before data collection, only data needed for attendance shall be collected (no GPS location, no contact lists), and data shall be kept only for the retention period of UC-17.
+  \item \req{NFR-L2} \textbf{Data residency.} All personal data shall be stored and processed on servers located in Turkey. This is a product requirement chosen by PRUVISION, not a legal prohibition: Article~9 of KVKK, as amended in 2024, allows transfers abroad under adequacy decisions, appropriate safeguards or listed exceptions \cite{kvkk6698}.
+  \item \req{NFR-L3} \textbf{Radio equipment.} The Physical Master prototype will not be certified for sale; certification (e.g., CE/RED) is outside the project scope and is recorded as a requirement for any future product.
+\end{itemize}
+
+\paragraph{Other constraints}\mbox{}\par
+
+\textbf{Ethical and social aspects.} An attendance system can be perceived as surveillance. PRUVISION therefore (i) verifies presence only during scheduled sessions, (ii) does not estimate or store a student's exact location, (iii) leaves every negative decision to a human, with a recorded reason, and (iv) shows students exactly which evidence was recorded about them. The system automates a task currently done by instructors; it is not expected to remove jobs, but it frees lecture time and administrative effort.
+
+\textbf{Environmental aspects.} Each Physical Master adds a small electronic device to a classroom. To limit energy use and e-waste, the device uses a low-power microcontroller, standard USB power and off-the-shelf modules that can be reused, and the Mobile Master mode allows rooms without a device to use PRUVISION without additional hardware.
+
+\textbf{Health and safety.} The device runs on 5~V USB power. Coin-cell battery modules for the optional real-time clock will be used only after checking that their charging circuit is safe for the chosen battery, as noted in the author's component list.
+
+\textbf{Economic aspects.} The author's retail component estimate of 10 October 2026 is about 1,100~TL (TFT display) to 2,100~TL (E-Ink display) per Physical Master, or about 1,500--2,500~TL with the optional real-time clock; labour, logistics, certification and warranty costs are not included.
+
+\subsubsection*{Sustainable Development Goals (SDG) Alignment}\label{sec:sdg}
+
+\textbf{SDG 4 -- Quality Education (Target 4.3)}: Target 4.3 is ``By 2030, ensure equal access for all women and men to affordable and quality technical, vocational and tertiary education, including university'' \cite{unsdg4}. PRUVISION's contribution is \emph{indirect}: reliable, timely attendance data (UC-05, UC-10, UC-17) helps instructors and advisors notice students who are disengaging early, and the time saved from manual roll calls (NFR-U1) is returned to teaching. The beneficiaries are students and instructors. The system does not by itself widen access to education.
+
+\textbf{SDG 16 -- Peace, Justice and Strong Institutions (Target 16.6)}: Target 16.6 is ``Develop effective, accountable and transparent institutions at all levels'' \cite{unsdg16}. PRUVISION contributes \emph{indirectly} by making attendance decisions consistent (one policy per session, NFR-M1), transparent to students (UC-05) and auditable (UC-09, NFR-S5). The beneficiaries are students, who can see and contest the evidence about them, and institutions, which can justify attendance-based decisions.
+
+\textbf{Possible negative impacts and mitigation.} (i) \emph{Privacy and surveillance}: mitigated by data minimisation, no location tracking, retention limits and human review (NFR-L1, NFR-R1). (ii) \emph{E-waste and energy}: mitigated by low-power, reusable hardware and the hardware-free Mobile Master mode. (iii) \emph{Exclusion of students without a suitable phone}: mitigated by QR/NFC additional evidence for phones that cannot use BLE (UC-04) and by instructor review for students without a smartphone (UC-09), so a student is never penalised only for lacking compatible hardware.

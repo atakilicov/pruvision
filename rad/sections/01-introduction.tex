@@ -1,0 +1,95 @@
+\section{Introduction}
+
+University courses in Turkey commonly require a minimum level of attendance, and instructors are expected to keep a reliable record of who was present in each session. In most classrooms this is still done with signature sheets, roll calls or single-moment digital check-ins such as QR codes (Section~\ref{sec:current}). PRUVISION is proposed as a platform that verifies classroom presence automatically and periodically through Bluetooth Low Energy (BLE), while keeping the instructor in control of every negative attendance decision.
+
+\subsection{Purpose of the System}
+
+The purpose of PRUVISION is to provide universities with a trustworthy, low-effort and privacy-respecting way of recording attendance. A small BLE broadcasting device installed in a classroom (the \emph{Physical Master}) or the instructor's own smartphone (the \emph{Mobile Master}) broadcasts a short-lived attendance identifier during several \emph{verification windows} of each lecture. The students' mobile application detects these identifiers and submits them to the PRUVISION backend as attendance evidence. At the end of the session, the backend evaluates the collected evidence against the attendance policy of the course and marks each student's record as \emph{Verified} or \emph{Review Required}.
+
+The system therefore aims to:
+
+\begin{itemize}
+  \item remove the classroom time and paperwork spent on manual attendance;
+  \item verify presence across the whole lecture instead of at a single moment that can easily be shared or proxied;
+  \item never mark a student absent only because evidence is missing; incomplete cases are routed to the instructor for an auditable decision;
+  \item give institution administrators a single place to manage users, courses, rooms, devices, policies and reports;
+  \item keep personal data to the minimum needed for attendance, in line with the Turkish Personal Data Protection Law (KVKK) \cite{kvkk6698}.
+\end{itemize}
+
+\textbf{Sustainable Development Goals.} PRUVISION mainly supports \textbf{SDG~4 -- Quality Education} by giving instructors and advisors timely and reliable attendance information that can be used to identify disengaged students early, and \textbf{SDG~16 -- Peace, Justice and Strong Institutions} by making attendance decisions transparent, consistent and auditable \cite{unsdg}. Both contributions are indirect; they are justified in detail in Section~\ref{sec:sdg}.
+
+\subsection{Scope of the System}
+
+The scope of the graduation project is a tested end-to-end prototype. Table~\ref{tab:scope} lists what is and is not included.
+
+\begin{table}[H]
+\small\setstretch{1.1}
+\caption{Scope of the PRUVISION graduation project}\label{tab:scope}
+\begin{tabularx}{\textwidth}{@{}LL@{}}
+\toprule
+\textbf{In scope} & \textbf{Out of scope} \\
+\midrule
+Student and instructor mobile application for iOS and Android (React Native with native BLE modules). &
+Native smartwatch, tablet-specific or desktop applications. \\
+Mobile Master mode: broadcasting attendance identifiers from the instructor's phone. &
+Guaranteed attendance detection when the operating system suspends the application (see risk R1). \\
+Physical Master prototype: ESP32-C3 microcontroller, small SPI display, USB-C power, Wi-Fi and BLE, firmware with MQTT communication and over-the-air (OTA) update support. &
+Mass production, custom PCB design and radio/CE certification of the Physical Master. \\
+Web administration panel (Next.js) for institution and platform administrators. &
+Integration with a specific university's production Student Information System (only file/API based import is provided). \\
+Backend (NestJS) with relational database, attendance rule engine, review workflow, reporting and audit logging. &
+Grades, exams, timetable optimisation or any academic function other than attendance. \\
+Additional evidence through a session QR code shown on the Master display and, optionally, an NFC tag. &
+Biometric identification (face, fingerprint) and indoor positioning that estimates a student's exact location. \\
+Institutional data import (CSV/XLSX) with field mapping and validation. &
+Payment, licensing and billing functions of a commercial product. \\
+Multi-institution (multi-tenant) data isolation and role-based access control. &
+A large-scale pilot; only a limited pilot with volunteers is planned, and it is optional. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Objectives and Success Criteria of the Project}
+
+The project will be considered successful when all of the following criteria are met and demonstrated to the supervisor:
+
+\begin{enumerate}[label=\textbf{SC\arabic*}]
+  \item \textbf{End-to-end prototype.} One Physical Master, the Mobile Master mode, the student/instructor app on at least one iOS and one Android device, the backend and the web panel work together for a complete attendance session (scenarios SCN-01 and SCN-04).
+  \item \textbf{Periodic verification.} A session with four verification windows produces one attendance record per enrolled student, and records reach \emph{Verified} only when the policy threshold (e.g., three of four windows) is satisfied.
+  \item \textbf{No automatic absence.} In all tests, a student with insufficient evidence is placed in \emph{Review Required}; zero records are set to an absent/rejected state without an instructor decision.
+  \item \textbf{Controlled detection test.} In a controlled classroom test of at least 10 sessions with the student app kept in the foreground, at least 95\% of the verification windows of present test devices are detected and accepted by the backend.
+  \item \textbf{Outage handling.} Evidence collected while the student phone has no internet connection is accepted after reconnection without duplicates (SCN-03), and a Physical Master without reliable time enters \emph{Safe Hold} and stops producing evidence (SCN-08).
+  \item \textbf{Access control.} Automated tests show that users cannot read or modify the data of another institution or of a role they do not hold.
+  \item \textbf{Documentation.} RAD, SDD, thesis, source code, poster and slides are delivered on the course deadlines (Section~\ref{sec:plan}).
+\end{enumerate}
+
+\subsection{Definitions, Acronyms, and Abbreviations}
+
+\begin{description}[leftmargin=0pt,itemsep=0pt]
+  \item[API:] Application Programming Interface.
+  \item[Attendance Evidence:] A single observation of a valid attendance identifier, submitted by a student's app (or a QR/NFC check) for a verification window.
+  \item[Attendance Record:] The evaluated attendance result of one student for one session.
+  \item[BLE:] Bluetooth Low Energy, the low-power part of the Bluetooth Core Specification \cite{btcore}.
+  \item[CSV / XLSX:] Comma-separated values / Microsoft Excel workbook file formats used for data import.
+  \item[ESP32-C3:] Espressif microcontroller with Wi-Fi and BLE used in the Physical Master prototype \cite{esp32c3}.
+  \item[KVKK:] \textit{Kişisel Verilerin Korunması Kanunu}, Turkish Personal Data Protection Law No.~6698 \cite{kvkk6698}.
+  \item[Mobile Master:] Operating mode in which the instructor's smartphone broadcasts attendance identifiers.
+  \item[MQTT:] A lightweight publish/subscribe messaging protocol standardised by OASIS \cite{mqtt}, used between Physical Masters and the backend.
+  \item[NFC:] Near Field Communication.
+  \item[OTA:] Over-the-air firmware update.
+  \item[Physical Master:] PRUVISION's classroom device that broadcasts attendance identifiers and shows session information.
+  \item[QR:] Quick Response (two-dimensional) code.
+  \item[RAD / SDD:] Requirements Analysis Document / Software Design Document.
+  \item[RBAC:] Role-Based Access Control.
+  \item[RSSI:] Received Signal Strength Indicator.
+  \item[SDG:] Sustainable Development Goals, the 17 global goals adopted by the United Nations in 2015 as part of the 2030 Agenda for Sustainable Development \cite{unsdg}.
+  \item[SIS:] Student Information System.
+  \item[UML:] Unified Modeling Language.
+  \item[Verification Window:] A time interval inside a session during which a specific attendance identifier is valid.
+\end{description}
+
+Further domain terms are explained in the Glossary (Section~\ref{sec:glossary}).
+
+\subsection{Overview}
+
+The rest of this document is organised as follows. Section~\ref{sec:current} describes how attendance is currently taken in Turkish and international universities and the weaknesses of these approaches. Section~\ref{sec:proposed} presents the proposed system: an overview of stakeholders and components, the textual use cases and scenarios, the nonfunctional requirements including SDG alignment, and the system models (use case, object and dynamic models, and the user-interface navigation). Section~\ref{sec:other} lists the risks with their alternative plans and the project plan with work packages and a Gantt chart. Section~\ref{sec:glossary} contains the glossary and Section~\ref{sec:refs} the references. The UML models are also delivered as the Visual Paradigm project \texttt{RAD\_22COMP1035.vpp}, and the navigable screen mock-ups as \texttt{PRUVISION\_UI\_22COMP1035.pdf}.

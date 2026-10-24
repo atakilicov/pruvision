@@ -1,0 +1,181 @@
+\section{Other Analysis Elements}\label{sec:other}
+
+\subsection{Risks and Alternatives}
+
+Table~\ref{tab:risks} lists the main risks identified during requirements analysis, with their likelihood, effect and alternative (B) plan.
+
+\begin{longtable}{@{}P{3.3cm}P{1.95cm}P{3.9cm}P{6.6cm}@{}}
+\caption{Risks}\label{tab:risks}\\
+\toprule
+ & \textbf{Likelihood} & \textbf{Effect on the project} & \textbf{B Plan Summary} \\
+\midrule
+\endfirsthead
+\toprule
+ & \textbf{Likelihood} & \textbf{Effect on the project} & \textbf{B Plan Summary} \\
+\midrule
+\endhead
+\textbf{R1} iOS background limits prevent detection in some windows \cite{appleCB} & High & Students with iPhones may collect fewer windows; more records go to review. & Ask students to keep the app in the foreground during sessions; use Review Required instead of absence; offer QR/NFC additional evidence (UC-04); report detection rates per platform honestly. \\
+\textbf{R2} BLE signal leaks to neighbouring rooms or is weak in large halls & Medium & Students outside the room could be verified, or students inside could be missed. & Calibrate transmit power and an RSSI threshold per room in the feasibility experiments; use identifiers valid for one room only; rely on several windows instead of one. \\
+\textbf{R3} Physical Master hardware is delayed or a module is faulty & Medium & Device-based scenarios (SCN-01, SCN-07, SCN-08) cannot be demonstrated on time. & Buy components early from in-stock Turkish suppliers; keep the cheaper TFT variant as an alternative; demonstrate the full flow with Mobile Master mode. \\
+\textbf{R4} Workload exceeds 286 hours for one person & High & Some features remain unfinished before the thesis deadline. & Prioritise one tested end-to-end prototype (High priority use cases); simplify Low/Medium use cases (e.g., UC-18 OTA as manual update); make the pilot optional. \\
+\textbf{R5} Identifier sharing or replay by students & Medium & Attendance results could be manipulated. & Per-window rotating identifiers, short validity, server-side validation, one registered phone per account (NFR-S1, NFR-S2). \\
+\textbf{R6} Clock drift on an offline Physical Master & Medium & Evidence could be linked to the wrong window. & Time synchronisation at every connection, optional battery-backed RTC, Safe Hold when time is not reliable (NFR-R4). \\
+\textbf{R7} No institutional approval or volunteers for a pilot & Medium & Real-classroom evaluation is limited. & Run controlled tests with own and borrowed devices and synthetic data; keep personal data out of tests. \\
+\textbf{R8} BLE APIs behave differently on test phones (permissions, advertising support) \cite{androidPerm} & Medium & Mobile Master or scanning does not work on some devices. & Test on at least one iOS and one Android device early (WP3); fall back to Physical Master or QR evidence on unsupported phones. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Project Plan}\label{sec:plan}
+
+PRUVISION is an individual project; Ata Kılıç leads and carries out every work package. The plan follows the Işık University COMP4902/COMP4912 Fall 2026 deadlines: proposal 2 October 2026, RAD 16 October 2026, SDD 30 October 2026, thesis and source code 2 January 2027, and poster and slides 8 January 2027. The total estimated effort is 286 hours (about 18--20 hours per week). Table~\ref{tab:wps} lists the work packages; Tables~\ref{tab:wp1}--\ref{tab:wp12} give their details and Figure~\ref{fig:gantt} the Gantt chart. Compared with the proposal plan, the requirements analysis added the following tasks and milestones: the Review Required workflow, offline evidence synchronisation, Physical Master Safe Hold behaviour, QR/NFC additional evidence, multi-institution data isolation, data import with validation, and an end-to-end prototype milestone before the pilot.
+
+\begin{table}[H]
+\small\setstretch{1.1}
+\caption{List of work packages}\label{tab:wps}
+\begin{tabularx}{\textwidth}{@{}cLcc@{}}
+\toprule
+\textbf{WP\#} & \textbf{Work package title} & \textbf{Effort (h)} & \textbf{Members involved} \\
+\midrule
+WP1 & Proposal and project scope & 7 & Ata Kılıç \\
+WP2 & Research, requirements and RAD & 18 & Ata Kılıç \\
+WP3 & BLE feasibility experiments & 24 & Ata Kılıç \\
+WP4 & Architecture, UI model and SDD & 18 & Ata Kılıç \\
+WP5 & ESP32 Physical Master firmware and MQTT & 34 & Ata Kılıç \\
+WP6 & Backend, database and rule engine & 39 & Ata Kılıç \\
+WP7 & iOS/Android BLE mobile application & 45 & Ata Kılıç \\
+WP8 & System integration; NFC/QR additional evidence & 28 & Ata Kılıç \\
+WP9 & Security, QA and limited pilot & 27 & Ata Kılıç \\
+WP10 & Thesis and technical documentation & 30 & Ata Kılıç \\
+WP11 & Supervisor demo preparation & 6 & Ata Kılıç \\
+WP12 & Slides and poster preparation & 10 & Ata Kılıç \\
+\midrule
+ & \textbf{Total} & \textbf{286} & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\workpackage{1}{Proposal and project scope}{28 Sep 2026}{2 Oct 2026}{7}
+{Define the problem, the PRUVISION concept and the initial scope, and obtain the supervisor's agreement on the project idea.}
+{\textbf{Task 1.1} Problem definition: describe the attendance problem and the target users.\par
+ \textbf{Task 1.2} Initial scope and plan: define the prototype boundaries and the first Gantt chart.}
+{\textbf{D1.1:} Project proposal (submitted 2 Oct 2026).}
+
+\workpackage{2}{Research, requirements and RAD}{5 Oct 2026}{16 Oct 2026}{18}
+{Analyse existing attendance approaches in Turkey and abroad with verified sources, elicit and model the requirements, and produce this document and the UML project.}
+{\textbf{Task 2.1} Current system research (Section~\ref{sec:current}).\par
+ \textbf{Task 2.2} Use cases UC-01--UC-19 and scenarios SCN-01--SCN-08.\par
+ \textbf{Task 2.3} Nonfunctional requirements, KVKK and SDG analysis.\par
+ \textbf{Task 2.4} Use case, object and dynamic models in Visual Paradigm; navigation map.}
+{\textbf{D2.1:} RAD (\texttt{RAD\_22COMP1035.pdf}). \textbf{D2.2:} UML project (\texttt{RAD\_22COMP1035.vpp}). \textbf{D2.3:} UI mock-ups (\texttt{PRUVISION\_UI\_22COMP1035.pdf}).}
+
+\workpackage{3}{BLE feasibility experiments}{12 Oct 2026}{31 Oct 2026}{24}
+{Measure whether the planned BLE approach works on real devices before committing to the design: detection in the foreground and background, signal range, room leakage and Mobile Master advertising.}
+{\textbf{Task 3.1} ESP32-C3 advertising test with rotating identifiers.\par
+ \textbf{Task 3.2} iOS and Android scanning tests in foreground and background (risk R1, R8).\par
+ \textbf{Task 3.3} Range and neighbouring-room tests; RSSI threshold calibration (risk R2).\par
+ \textbf{Task 3.4} Phone advertising test for Mobile Master; display choice (E-Ink or TFT).}
+{\textbf{D3.1:} Feasibility test report with measured detection rates. \textbf{D3.2:} Hardware decision.}
+
+\workpackage{4}{Architecture, UI model and SDD}{16 Oct 2026}{30 Oct 2026}{18}
+{Turn the analysis models into a design: subsystem decomposition, data model, API and MQTT interfaces, and the detailed UI mock-ups.}
+{\textbf{Task 4.1} Subsystem decomposition and deployment.\par
+ \textbf{Task 4.2} Persistent data model and access control design.\par
+ \textbf{Task 4.3} API and MQTT topic design.\par
+ \textbf{Task 4.4} Navigable UI mock-ups (Section~\ref{sec:ui}).}
+{\textbf{D4.1:} Software Design Document (30 Oct 2026). \textbf{D4.2:} Navigable mock-up PDF.}
+
+\workpackage{5}{ESP32 Physical Master firmware and MQTT}{26 Oct 2026}{21 Nov 2026}{34}
+{Build the Physical Master prototype and firmware that implements the state machine of Figure~\ref{fig:sm-pm}.}
+{\textbf{Task 5.1} Hardware assembly (ESP32-C3, display, enclosure, power).\par
+ \textbf{Task 5.2} Provisioning, Wi-Fi, MQTT over TLS and time synchronisation (UC-14).\par
+ \textbf{Task 5.3} Scheduled broadcasting, Offline Operation and Safe Hold (UC-15).\par
+ \textbf{Task 5.4} Display screens and OTA update with rollback (UC-18).}
+{\textbf{D5.1:} Working Physical Master prototype. \textbf{D5.2:} Firmware source code.}
+
+\workpackage{6}{Backend, database and rule engine}{26 Oct 2026}{5 Dec 2026}{39}
+{Implement the backend services that store institutional data, accept evidence and evaluate attendance.}
+{\textbf{Task 6.1} Identity, institutions, memberships and RBAC (UC-01, UC-11, UC-19).\par
+ \textbf{Task 6.2} Courses, rooms, timetables, sessions and import (UC-12, UC-13).\par
+ \textbf{Task 6.3} Evidence API, validation and rule engine with policy snapshots (UC-03, UC-08, UC-16).\par
+ \textbf{Task 6.4} Review workflow, audit log, reports and retention (UC-09, UC-10, UC-17).}
+{\textbf{D6.1:} Backend services with automated tests. \textbf{D6.2:} Database schema and migrations.}
+
+\workpackage{7}{iOS/Android BLE mobile application}{2 Nov 2026}{5 Dec 2026}{45}
+{Implement the single mobile application for students and instructors, including BLE scanning, Mobile Master advertising and offline evidence queueing.}
+{\textbf{Task 7.1} Login, onboarding, schedule and records screens (UC-01, UC-02, UC-05).\par
+ \textbf{Task 7.2} Native BLE scanning module and evidence submission with offline queue (UC-03).\par
+ \textbf{Task 7.3} Mobile Master advertising and session control (UC-06, UC-07).\par
+ \textbf{Task 7.4} Review queue, policy and report screens for instructors (UC-08--UC-10).}
+{\textbf{D7.1:} Test builds for iOS and Android.}
+
+\workpackage{8}{System integration; NFC/QR additional evidence}{23 Nov 2026}{19 Dec 2026}{28}
+{Connect all components into an end-to-end prototype and add additional evidence through QR codes and NFC.}
+{\textbf{Task 8.1} End-to-end integration of device, apps, backend and web panel.\par
+ \textbf{Task 8.2} QR on the Physical Master display and NFC tag evidence (UC-04).\par
+ \textbf{Task 8.3} Web panel screens for administrators (UC-11--UC-17).}
+{\textbf{D8.1:} End-to-end prototype (milestone M4).}
+
+\workpackage{9}{Security, QA and limited pilot}{7 Dec 2026}{25 Dec 2026}{27}
+{Verify the success criteria and nonfunctional requirements and, if approved, run a small pilot with volunteers.}
+{\textbf{Task 9.1} Security tests: tenant isolation, replay and permissions (NFR-S1--S5).\par
+ \textbf{Task 9.2} Controlled detection tests for SC4 and outage tests for SC5.\par
+ \textbf{Task 9.3} Performance tests for NFR-P1 and NFR-P2.\par
+ \textbf{Task 9.4} Optional limited pilot.}
+{\textbf{D9.1:} Test report against success criteria SC1--SC7.}
+
+\workpackage{10}{Thesis and technical documentation}{30 Oct 2026}{2 Jan 2027}{30}
+{Write the graduation thesis and technical documentation continuously during development.}
+{\textbf{Task 10.1} Thesis chapters on analysis, design, implementation and evaluation.\par
+ \textbf{Task 10.2} User and installation guides; source code packaging.}
+{\textbf{D10.1:} Thesis and source code (2 Jan 2027).}
+
+\workpackage{11}{Supervisor demo preparation}{14 Dec 2026}{19 Dec 2026}{6}
+{Prepare a reliable live demonstration of the main scenarios for the supervisor.}
+{\textbf{Task 11.1} Demo script based on SCN-01, SCN-02, SCN-04 and SCN-08.\par
+ \textbf{Task 11.2} Demo data and backup video.}
+{\textbf{D11.1:} Supervisor demonstration (by appointment).}
+
+\workpackage{12}{Slides and poster preparation}{28 Dec 2026}{8 Jan 2027}{10}
+{Prepare the final presentation material.}
+{\textbf{Task 12.1} Poster design.\par
+ \textbf{Task 12.2} Presentation slides.}
+{\textbf{D12.1:} Poster and slides (8 Jan 2027).}
+
+\begin{figure}[H]
+\centering
+\begin{ganttchart}[
+    hgrid, vgrid={*6{draw=none}, *1{linegray!50, dashed}},
+    x unit=0.105cm, y unit chart=0.52cm, y unit title=0.55cm,
+    time slot format=isodate,
+    title label font=\scriptsize, title height=0.8,
+    bar label font=\scriptsize, group label font=\scriptsize\bfseries,
+    milestone label font=\scriptsize\itshape,
+    bar/.append style={fill=iublue!65, draw=iublue},
+    bar height=0.55, bar label node/.append style={align=left},
+    milestone/.append style={fill=red!70!black, draw=red!70!black},
+    milestone height=0.5,
+    today=2026-10-16, today label=RAD, today rule/.style={red!70!black, thick, dashed},
+    today label font=\scriptsize\bfseries
+  ]{2026-09-28}{2027-01-10}
+  \gantttitle{}{3} \gantttitle{October 2026}{31} \gantttitle{November 2026}{30} \gantttitle{December 2026}{31} \gantttitle{Jan 2027}{10} \\
+  \ganttbar{WP1 Proposal \& scope (7 h)}{2026-09-28}{2026-10-02} \\
+  \ganttbar{WP2 Research, requirements \& RAD (18 h)}{2026-10-05}{2026-10-16} \\
+  \ganttbar{WP3 BLE feasibility experiments (24 h)}{2026-10-12}{2026-10-31} \\
+  \ganttbar{WP4 Architecture, UI model \& SDD (18 h)}{2026-10-16}{2026-10-30} \\
+  \ganttbar{WP5 ESP32 firmware / MQTT (34 h)}{2026-10-26}{2026-11-21} \\
+  \ganttbar{WP6 Backend, database \& rule engine (39 h)}{2026-10-26}{2026-12-05} \\
+  \ganttbar{WP7 iOS/Android BLE app (45 h)}{2026-11-02}{2026-12-05} \\
+  \ganttbar{WP8 Integration; NFC/QR (28 h)}{2026-11-23}{2026-12-19} \\
+  \ganttbar{WP9 Security, QA \& pilot (27 h)}{2026-12-07}{2026-12-25} \\
+  \ganttbar{WP10 Thesis \& documentation (30 h)}{2026-10-30}{2027-01-02} \\
+  \ganttbar{WP11 Supervisor demo (6 h)}{2026-12-14}{2026-12-19} \\
+  \ganttbar{WP12 Slides \& poster (10 h)}{2026-12-28}{2027-01-08} \\
+  \ganttmilestone{M1 Proposal}{2026-10-02} \\
+  \ganttmilestone{M2 RAD}{2026-10-16} \\
+  \ganttmilestone{M3 SDD}{2026-10-30} \\
+  \ganttmilestone{M4 End-to-end prototype}{2026-12-19} \\
+  \ganttmilestone{M5 Thesis + source code}{2027-01-02} \\
+  \ganttmilestone{M6 Poster + slides}{2027-01-08}
+\end{ganttchart}
+\caption{Gantt chart of the work packages and milestones (Fall 2026).}\label{fig:gantt}
+\end{figure}

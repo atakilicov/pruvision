@@ -1,0 +1,27 @@
+\section{Glossary}\label{sec:glossary}
+
+\begin{description}[leftmargin=0pt,itemsep=1pt]
+  \item[Additional evidence:] Evidence obtained by scanning the session QR code or touching the room's NFC tag, allowed only when the instructor enables it for a session (UC-04).
+  \item[Attendance evidence:] One validated observation that a student's device was present during a verification window. Its source is the Physical Master, the Mobile Master, a QR code or an NFC tag.
+  \item[Attendance identifier:] A short value broadcast over BLE that is valid only for one room, session and verification window; it contains no personal data.
+  \item[Attendance policy:] The rule used to evaluate a session: number of verification windows, number of windows required and time tolerance. Institutions define defaults; instructors may adjust them within limits.
+  \item[Attendance record:] The result of attendance evaluation for one student in one session; its states are Pending, Verified, Review Required, Manually Approved and Rejected.
+  \item[Attendance review:] An instructor's decision (approve or reject, with a reason) on a Review Required record, stored in the audit trail.
+  \item[Attendance session:] One scheduled lecture of a course in a room, with the states Scheduled, Active, Paused and Ended.
+  \item[Audit trail:] An append-only list of security-relevant and decision-relevant actions (who, what, when, why).
+  \item[Configuration Sync:] Physical Master state in which the device downloads its schedule, policy and time from the backend.
+  \item[Data import job:] One run of importing institutional data from a file or external system, with mapping, validation and commit steps.
+  \item[Enrolment:] The registration of a student in a course; only enrolled students can produce evidence for its sessions.
+  \item[Institution (tenant):] A university or faculty using PRUVISION; its data is isolated from other institutions.
+  \item[Institutional membership:] The link between a user account and an institution, holding the user's role and status.
+  \item[Manually Approved / Rejected:] Final record states set by an instructor's review decision.
+  \item[Mobile Master:] Operating mode in which the instructor's phone broadcasts attendance identifiers; used in rooms without a Physical Master.
+  \item[Offline Operation:] Physical Master state in which it keeps broadcasting from its stored schedule while the network is unavailable but time is reliable.
+  \item[Pending:] Initial state of an attendance record while the session is collecting evidence.
+  \item[Physical Master:] PRUVISION's classroom device (ESP32-C3, display, USB power) that broadcasts attendance identifiers and shows session information.
+  \item[Policy snapshot:] A copy of the attendance policy stored with a session when it starts, so that later policy changes do not affect it.
+  \item[Review Required:] Record state used when valid evidence is below the required count; it is resolved by late evidence or an instructor's decision, never automatically as absent.
+  \item[Safe Hold:] Physical Master state in which it stops broadcasting because time or configuration cannot be trusted.
+  \item[Verification window:] A time interval in a session during which one attendance identifier is valid.
+  \item[Verified:] Record state reached automatically when valid evidence meets the policy's required count.
+\end{description}

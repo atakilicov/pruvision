@@ -1,0 +1,85 @@
+@startuml Fig06_Class_Institutional_Academic
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam sequenceMessageAlign left
+hide circle
+skinparam linetype ortho
+left to right direction
+hide empty members
+
+class Institution {
+  +institutionId: UUID
+  +name: String
+  +status: InstitutionStatus
+  --
+  +manageDefaults()
+  +manageAcademicData()
+}
+class UserAccount {
+  +userId: UUID
+  +fullName: String
+  +email: String
+  --
+  +viewSchedule()
+  +viewAttendance()
+}
+class InstitutionalMembership {
+  +membershipId: UUID
+  +role: InstitutionRole
+  +status: MembershipStatus
+  --
+  +activate()
+  +deactivate()
+}
+class Course {
+  +courseId: UUID
+  +code: String
+  +title: String
+  --
+  +scheduleSession()
+  +assignInstructor()
+}
+class Room {
+  +roomId: UUID
+  +name: String
+  +capacity: Integer
+  --
+  +assignDevice()
+}
+class Enrollment {
+  +enrollmentId: UUID
+  +status: EnrollmentStatus
+  --
+  +enroll()
+  +withdraw()
+}
+class DataImportJob {
+  +importId: UUID
+  +sourceType: ImportSource
+  +status: ImportStatus
+  --
+  +previewMapping()
+  +validateRows()
+  +commitValidRows()
+}
+
+Institution "1" -- "0..*" InstitutionalMembership : contains
+UserAccount "1" -- "0..*" InstitutionalMembership : holds
+Institution "1" -- "0..*" Course : offers
+Institution "1" -- "0..*" Room : contains
+Course "1" -- "0..*" Enrollment : has
+UserAccount "1" -- "0..*" Enrollment : enrolled student
+UserAccount "0..*" -- "0..*" Course : teaches
+Institution "1" -- "0..*" DataImportJob : imports
+UserAccount "1" -- "0..*" DataImportJob : initiates
+note bottom of UserAccount
+  Student, Instructor, Institution Admin,
+  System Admin and Superadmin are roles
+  and permissions, not subclasses of user.
+end note
+@enduml
