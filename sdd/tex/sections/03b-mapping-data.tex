@@ -1,0 +1,218 @@
+\subsection{Hardware/Software Mapping}\label{sec:hwsw}
+
+Figure~\ref{fig:deploy} shows on which nodes the subsystems run and through which protocols the nodes communicate. The pilot deployment needs one server; all server-side components are containers on that server (NFR-K2), and the server is located in Turkey (NFR-L2).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  art/.style={draw=black!60,fill=white,align=center,inner sep=2pt,font=\sffamily\tiny,minimum width=2.2cm,minimum height=6mm},
+  cont/.style={draw=iublue,fill=modfill,align=center,inner sep=2pt,font=\sffamily\tiny,minimum width=2.5cm,minimum height=9mm,rounded corners=1pt}]
+  % pilot server
+  \node[node3d,minimum width=7.2cm,minimum height=5.6cm] (srv) at (8.0,3.0) {};
+  \node[anchor=north,align=center] at (srv.north) {\st{device}\\\textbf{Pilot server} (Linux, located in Turkey)\\\st{execution environment} Docker};
+  \node[cont] (cweb) at (6.1,3.6) {\st{container} web\\Next.js server};
+  \node[cont] (capi) at (9.9,3.6) {\st{container} api\\NestJS (Node.js)};
+  \node[cont] (cdb)  at (9.9,1.6) {\st{container} postgres\\PostgreSQL 17};
+  \node[cont] (cmq)  at (6.1,1.6) {\st{container} mosquitto\\MQTT broker};
+  \draw[flow] (cweb) -- node[lbl,above]{HTTP} (capi);
+  \draw[flow] (capi) -- node[lbl,right]{SQL :5432} (cdb);
+  \draw[bidir] (capi) -- node[lbl,sloped,above]{MQTT :1883} (cmq);
+  % phones and pc
+  \node[node3d,minimum width=3.3cm,minimum height=1.9cm] (sp) at (0.6,6.1) {};
+  \node[anchor=north,align=center] at (sp.north) {\st{device}\\\textbf{Student phone}\\iOS / Android};
+  \node[art] at ([yshift=-5mm]sp.center) {\st{artifact} PRUVISION app};
+  \node[node3d,minimum width=3.3cm,minimum height=1.9cm] (ip) at (0.6,3.4) {};
+  \node[anchor=north,align=center] at (ip.north) {\st{device}\\\textbf{Instructor phone}\\iOS / Android};
+  \node[art] at ([yshift=-5mm]ip.center) {\st{artifact} PRUVISION app};
+  \node[node3d,minimum width=3.3cm,minimum height=1.9cm] (pc) at (8.0,7.6) {};
+  \node[anchor=north,align=center] at (pc.north) {\st{device}\\\textbf{Administrator's computer}};
+  \node[art] at ([yshift=-4mm]pc.center) {web browser};
+  \node[node3d,minimum width=3.3cm,minimum height=2.7cm] (pm) at (0.6,0.2) {};
+  \node[anchor=north,align=center] at (pm.north) {\st{device}\\\textbf{Physical Master}\\ESP32-S3 + GC9A01};
+  \node[art] at ([yshift=-8mm]pm.center) {\st{artifact} firmware image\\(OTA slot A or B)};
+  % external
+  \node[ext,minimum width=2.6cm] (fcm) at (14.6,5.2) {\st{external}\\FCM / APNs};
+  \node[ext,minimum width=2.6cm] (smtp) at (14.6,3.4) {\st{external}\\SMTP server};
+  \node[ext,minimum width=2.6cm] (sis) at (14.6,1.6) {\st{external}\\SIS (EduMetrics)};
+  % links
+  \draw[bidir] (sp.east) -- node[lbl,above,sloped]{HTTPS :443} (srv.north west |- sp.east) ;
+  \draw[bidir] (ip.east) -- node[lbl,above]{HTTPS :443} (srv.west |- ip.east);
+  \draw[bidir] (pc) -- node[lbl,right]{HTTPS :443} (srv.north);
+  \draw[bidir] ([yshift=4mm]pm.east) -- node[lbl,above]{MQTT/TLS :8883 (mTLS)} ([yshift=4mm]srv.west |- pm.east);
+  \draw[flow,dashed] ([yshift=-3mm]pm.east) -- node[lbl,below]{HTTPS :443 (enrolment,\\firmware download)} ([yshift=-3mm]srv.west |- pm.east);
+  \draw[-{Stealth[length=2mm]},densely dotted,very thick,draw=iublue] (pm.north) -- node[lbl,right]{BLE 2.4 GHz} (ip.south);
+  \draw[-{Stealth[length=2mm]},densely dotted,very thick,draw=iublue] (ip.north) -- node[lbl,right]{BLE 2.4 GHz} (sp.south);
+  \draw[flow] (srv.east |- fcm) -- (fcm);
+  \draw[flow] (srv.east |- smtp) -- (smtp);
+  \draw[bidir] (srv.east |- sis) -- (sis);
+\end{tikzpicture}
+\caption{Deployment of PRUVISION for the pilot (dotted arrows: BLE advertising; the Physical Master also advertises to student phones)}\label{fig:deploy}
+\end{figure}
+
+\paragraph{Server.} The backend, the web panel, the database and the broker run as separate containers. The API is the only container that talks to the database and the only MQTT client besides the devices. The web panel's server calls the API over the internal network; the browser reaches only the web panel. A reverse proxy in front of the containers terminates HTTPS on port 443. The broker exposes two listeners: an internal one for the API, protected by a password, and port 8883 for devices, which requires a client certificate (Section~\ref{sec:security}). During development the same containers run on the developer's computer, and the database can alternatively be a local PostgreSQL installation.
+
+The backend is designed as one process with background loops (outbox relay, session clock, device presence, retention). If the pilot needs more capacity, the same image can be started a second time as a worker that runs only the loops; the outbox relay would then have to claim events with \code{FOR UPDATE SKIP LOCKED} and the MQTT subscription would need MQTT~5 shared subscriptions \cite{mqtt5}. Neither is needed for one pilot institution.
+
+\paragraph{Phones.} The mobile app runs on the students' and instructors' own phones. It is distributed through the test channels of the platforms for the prototype (NFR-K1). Android~12 and later need the runtime permissions \code{BLUETOOTH\_SCAN}, \code{BLUETOOTH\_ADVERTISE} and \code{BLUETOOTH\_CONNECT}; older Android versions need location permission for scanning \cite{androidPerm}. The app requests the scan permission with the ``never for location'' flag where the platform supports it, and never reads the location.
+
+\paragraph{Physical Master.} Table~\ref{tab:hw} lists the hardware of the prototype. The RAD planned an ESP32-C3 with a rectangular E-Ink or TFT display (NFR-I2). The prototype is built with the components procured for it: an ESP32-S3 module, which also integrates 2.4\,GHz Wi-Fi and Bluetooth~5 (LE) \cite{esp32s3,esp32c3}, and a round TFT display. The change does not affect any interface: the device protocol, the radio format and the state machine are the same for both chips.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Physical Master prototype hardware}\label{tab:hw}
+\begin{tabularx}{\textwidth}{@{}P{3.2cm}L@{}}
+\toprule
+\textbf{Part} & \textbf{Choice and role} \\
+\midrule
+Microcontroller & Waveshare ESP32-S3-Zero (ESP32-S3FH4R2): dual-core, 4\,MB flash, 2\,MB PSRAM, native USB; Wi-Fi for MQTT, BLE for advertising \cite{esp32s3} \\
+Display & GC9A01 1.28-inch round TFT, 240$\times$240 pixels, SPI at 20\,MHz; shows state, course and window progress (NFR-U5) \\
+Input & One recessed push button: short press restarts, 3\,s power off (deep sleep), 10\,s factory reset; locked while a window is broadcast \\
+Indicators & External status LEDs behind a light slot in the enclosure (planned; the on-board RGB LED is disabled because it is too bright) \\
+Power & USB-C, 5\,V from a standard adapter \\
+Flash layout & Two OTA application slots of 1.9\,MB each, plus non-volatile storage for the identity \\
+Enclosure & Two-part 3D-printed case, 60$\times$60$\times$24\,mm, matte PETG or ASA, M2 threaded inserts; no metal parts or metallic paint, because metal would weaken Wi-Fi and BLE \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\paragraph{Connections between nodes.} Table~\ref{tab:links} summarises the protocols. All traffic between nodes is encrypted except the BLE advertising, which by design carries only short-lived tokens without personal data (DG6).
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Communication between nodes}\label{tab:links}
+\begin{tabularx}{\textwidth}{@{}P{3.6cm}P{3.6cm}L@{}}
+\toprule
+\textbf{Between} & \textbf{Protocol} & \textbf{Content} \\
+\midrule
+Phone -- server & HTTPS, JSON REST & Sign-in, schedule, evidence batches, records, session commands, reviews, reports \\
+Browser -- web panel & HTTPS (HTML, Server Actions) & Administration screens; tokens stay in \code{httpOnly} cookies \\
+Physical Master -- broker & MQTT 3.1.1 over TLS, mutual authentication & Schedule, configuration, commands, time check, live counts, status, events, firmware offers \\
+Physical Master -- server & HTTPS & One-time enrolment and polling; firmware download from a short-lived signed link \\
+Master -- phones & BLE legacy advertising, non-connectable & Fixed PRUVISION service UUID and the token of the current window \\
+Server -- SIS & HTTPS, API key & Catalogue pull, attendance push (planned) \\
+Server -- FCM/APNs & HTTPS & Push messages with a notification ID and a generic text only \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsection{Persistent Data Management}\label{sec:data}
+
+\subsubsection{Storage choice}
+
+All server data is stored in one PostgreSQL database accessed through the Prisma ORM, as required by NFR-I1. A relational database fits the design for three reasons. First, several writes must succeed or fail together: a review decision, the audit entry that records it and the outbox event that notifies the student are written in one transaction. Second, the database enforces the uniqueness rules on which idempotency depends, for example one evidence item per student and client event ID, one record per student and session, and one session per timetable slot and start time. Third, PostgreSQL supports row-level security policies that restrict which rows a database user can read \cite{pgRLS}; they are kept as a possible second barrier behind the application's own tenant checks.
+
+Files that are not structured data (uploaded import files until they are committed, generated CSV and PDF exports for seven days, firmware images) are stored in a file directory on the server, referenced from database rows.
+
+\subsubsection{Schema organisation}
+
+The schema is split into one Prisma file per module (\code{apps/api/prisma/schema/<module>.prisma}), and each table belongs to exactly one module (Table~\ref{tab:tables}). The current schema has 42 tables; the planned \code{sis} module will add five. Schema changes are applied through versioned migrations.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Tables per module}\label{tab:tables}
+\begin{tabularx}{\textwidth}{@{}P{2.4cm}L@{}}
+\toprule
+\textbf{Module} & \textbf{Tables} \\
+\midrule
+institution & Institution, InstitutionSettings \\
+identity & UserAccount, Membership, PlatformRoleAssignment, Invitation, PasswordReset, RefreshToken, StudentDeviceBinding, IntegrationApiKey \\
+policy & PolicyVersion \\
+scheduling & Term, CalendarException, Room, Course, CourseInstructor, Enrollment, TimetableSlot, AttendanceSession, VerificationWindow, SessionPause \\
+attendance & AttendanceRecord, AttendanceEvidence, AttendanceReview \\
+devices & PhysicalMaster, DeviceEnrolment, DeviceCertificate, DeviceConfig, DeviceCommand, DeviceAlert \\
+import & DataImportJob, ImportRow \\
+reporting & ReportExport, RetentionRun \\
+platform & FirmwareRelease, FirmwareRollout, RolloutTarget, PlatformSetting \\
+audit & AuditEntry \\
+notifications & Notification, PushToken \\
+shared & OutboxEvent \\
+sis (planned) & SisConnection, SisTermLink, SisLink, SisSyncRun, SisPush \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+Figure~\ref{fig:er} shows the tables at the centre of the attendance process. Foreign keys exist only between tables of the same module. A reference to another module's data (for example, the student of an attendance record) is a plain UUID column; the owning module's public interface validates it when the row is written, and referenced rows are archived rather than deleted. This keeps each module's schema independent, as required for later extraction (DG11).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  ent/.style={draw=iublue,fill=white,rectangle split,rectangle split parts=2,
+    rectangle split part fill={modfill,white},align=left,font=\sffamily\tiny,inner sep=2pt,text width=3.3cm},
+  one/.style={-,draw=black!75},
+  xref/.style={-{Stealth[length=1.6mm]},densely dashed,draw=black!55}]
+  % scheduling
+  \node[ent] (term) at (0,7.6) {\textbf{Term}\nodepart{two}name, startsOn, endsOn};
+  \node[ent] (course) at (0,5.6) {\textbf{Course}\nodepart{two}code, title, department\\termId (FK), archivedAt};
+  \node[ent] (enr) at (0,3.3) {\textbf{Enrollment}\nodepart{two}courseId (FK)\\studentUserId (UUID)\\status, enrolledAt};
+  \node[ent] (room) at (4.1,7.6) {\textbf{Room}\nodepart{two}name, building, capacity};
+  \node[ent] (slot) at (4.1,5.6) {\textbf{TimetableSlot}\nodepart{two}dayOfWeek, startTime, endTime\\courseId, roomId (FK)\\masterType};
+  \node[ent] (sess) at (4.1,2.9) {\textbf{AttendanceSession}\nodepart{two}startsAt, endsAt, state\\masterType, planVersion\\identifierSecret (encrypted)\\policy snapshot (by value)\\version};
+  \node[ent] (win) at (4.1,0.2) {\textbf{VerificationWindow}\nodepart{two}index, startsAt, endsAt\\unique (sessionId, index)};
+  \node[ent] (pause) at (0,0.6) {\textbf{SessionPause}\nodepart{two}pausedAt, resumedAt};
+  % attendance
+  \node[ent] (rec) at (8.6,2.9) {\textbf{AttendanceRecord}\nodepart{two}sessionId, studentUserId (UUID)\\status, validWindowCount\\evaluatedAt, anonymisedAt\\version};
+  \node[ent] (evi) at (8.6,0.2) {\textbf{AttendanceEvidence}\nodepart{two}eventId, windowIndex, source\\status, exclusionReason\\observedAt, receivedAt, rssi\\unique (studentUserId, eventId)};
+  \node[ent] (rev) at (12.7,2.9) {\textbf{AttendanceReview}\nodepart{two}decision, reason\\reviewerUserId, decidedAt};
+  % policy and identity stubs
+  \node[ent] (pol) at (8.6,6.6) {\textbf{PolicyVersion}\nodepart{two}scope, courseId, version\\windowCount, requiredCount\\toleranceMinutes, limits};
+  \node[ent,fill=extfill] (user) at (12.7,6.6) {\textbf{UserAccount, Membership}\nodepart{two}(identity module)};
+  % module frames
+  \begin{scope}[on background layer]
+    \node[grp,fill=boxfill,fit=(term)(course)(enr)(room)(slot)(sess)(win)(pause),label={[font=\sffamily\tiny\bfseries,anchor=south west]north west:scheduling}] {};
+    \node[grp,fill=boxfill,fit=(rec)(evi)(rev),label={[font=\sffamily\tiny\bfseries,anchor=south west]north west:attendance}] {};
+    \node[grp,fill=boxfill,fit=(pol),label={[font=\sffamily\tiny\bfseries,anchor=south west]north west:policy}] {};
+  \end{scope}
+  % relations inside modules
+  \draw[one] (term) -- node[lbl,left]{1 \;\; *} (course);
+  \draw[one] (course) -- node[lbl,left]{1 \;\; *} (enr);
+  \draw[one] (course) -- node[lbl,above]{1 \;\; *} (slot);
+  \draw[one] (room) -- node[lbl,left]{1 \;\; *} (slot);
+  \draw[one] (slot) -- node[lbl,left]{0..1 \;\; *} (sess);
+  \draw[one] (sess) -- node[lbl,left]{1 \;\; 1..12} (win);
+  \draw[one] (sess.south west) -- node[lbl,above,sloped]{1 \;\; *} (pause.north east);
+  \draw[one] (rec) -- node[lbl,left]{1 \;\; *} (evi);
+  \draw[one] (rec) -- node[lbl,above]{1 \;\; *} (rev);
+  % cross-module references
+  \draw[xref] (rec) -- node[lbl,above]{sessionId} (sess);
+  \draw[xref] (evi) -- node[lbl,above]{windowId} (win);
+  \draw[xref] (sess.north east) -- node[lbl,above,sloped]{copied at start} (pol.south west);
+  \draw[xref] (rec.north east) -- node[lbl,above,sloped]{studentUserId} (user.south west);
+\end{tikzpicture}
+\caption{Core data model of scheduling and attendance (solid lines: foreign keys inside a module; dashed arrows: UUID references across modules)}\label{fig:er}
+\end{figure}
+
+\subsubsection{Data design rules}
+
+\begin{itemize}
+  \item \textbf{Keys.} Primary keys are UUID version~7, generated by the database. They are time-ordered, so new rows are appended to the indexes, and they reveal nothing about other tenants' row counts.
+  \item \textbf{Tenant column.} Every tenant table carries \code{institutionId}, which is the leading column of its composite indexes and unique keys. Every repository method takes the institution ID as a parameter (Section~\ref{sec:security}).
+  \item \textbf{Time.} All timestamps are stored as \code{timestamptz} in UTC with millisecond precision. Timetable slots are stored as local times of day and expanded into sessions in the institution's time zone, so daylight-saving changes keep the lecture's local time.
+  \item \textbf{Snapshots instead of references.} When a session starts, the policy values in force are copied into the session row. A later policy change therefore never changes the evaluation of past sessions, which was a decision of the RAD analysis model.
+  \item \textbf{Optimistic concurrency.} Sessions and attendance records have a \code{version} column. Commands check it on save; clients that send \code{If-Match} get a precondition error if they acted on an outdated view (Section~\ref{sec:control}).
+  \item \textbf{Secrets and hashes.} The 256-bit secret of each session is encrypted with AES-256-GCM before storage, with a key taken from the server's environment. Passwords are hashed with scrypt and a random salt; the cost parameters are stored with the hash so they can be raised later. Refresh tokens, invitation and password-reset tokens, device pairing codes and integration API keys are stored only as SHA-256 hashes, so a copy of the database does not reveal usable credentials.
+  \item \textbf{Append-only audit.} The audit repository offers only insert and query operations. For the pilot, the database role of the application will additionally be granted only \code{INSERT} and \code{SELECT} on the audit table.
+  \item \textbf{Retention.} A daily job deletes evidence older than the institution's evidence retention period (default 365 days) and anonymises attendance records older than the record retention period (default 1,825 days) by replacing the student reference with a random ID and clearing review reasons; counts for statistics remain. Records still under review are postponed. Each run is stored with its counts (FR-15, UC-17).
+  \item \textbf{Backups.} For the pilot, the database is backed up with PostgreSQL's logical dump to storage that is also located in Turkey. This is an operational task and not yet implemented.
+\end{itemize}
+
+\subsubsection{Data outside the server}
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Persistent data on clients and devices}\label{tab:clientdata}
+\begin{tabularx}{\textwidth}{@{}P{2.6cm}P{3.6cm}L@{}}
+\toprule
+\textbf{Where} & \textbf{Storage} & \textbf{Content and rules} \\
+\midrule
+Mobile app & Platform secure storage (Keychain / Keystore), readable after first unlock, this device only & Refresh token and the installation ID that binds the student account to the phone. The access token is kept only in memory. \\
+Mobile app & SQLite & Queue of unsent evidence (rows carry the user ID, so a different user on the same phone never sends them), the last schedule for offline start. Items observed more than 24\,h before they reach the server are answered as excluded and then removed. \\
+Web panel & \code{httpOnly}, \code{SameSite=Lax} cookies & Access and refresh token; nothing is stored in the browser's script-accessible storage. \\
+Physical Master & Non-volatile storage (NVS) & Device private key (generated on the device, never exported), certificate, CA certificate, device ID, broker address; a pending enrolment survives a restart. \\
+Physical Master & RAM & The seven-day schedule with session secrets. After a power loss, the device obtains the retained schedule again from the broker; without network and reliable time it stays in Safe Hold. \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}

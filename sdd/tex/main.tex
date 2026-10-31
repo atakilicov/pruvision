@@ -1,0 +1,129 @@
+% PRUVISION - System Design Document (SDD)
+% Işık University COMP/SOFT4902/4912 Graduation Design Project
+% Build: cd sdd/tex && latexmk -xelatex main.tex && cp main.pdf ../SDD_22COMP1035.pdf
+% Layout and fonts follow the RAD (rad/main.tex) so both documents look alike.
+\documentclass[12pt,a4paper]{article}
+
+% ---------------------------------------------------------------- layout
+\usepackage[a4paper,margin=1.905cm,footskip=1cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Helvetica Neue}
+\setmonofont{Menlo}[Scale=0.82]
+\usepackage{polyglossia}
+\setdefaultlanguage{english}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+
+% ---------------------------------------------------------------- packages
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,backgrounds,calc}
+\usepackage{pgf-umlsd}
+\usepackage[hidelinks,unicode]{hyperref}
+\usepackage{xurl}
+
+\definecolor{iublue}{HTML}{1F3A68}
+\definecolor{rowgray}{HTML}{F2F4F7}
+\definecolor{linegray}{HTML}{98A2B3}
+\definecolor{boxfill}{HTML}{F5F7FA}
+\definecolor{modfill}{HTML}{E8EEF7}
+\definecolor{extfill}{HTML}{FFF6E5}
+
+% ---------------------------------------------------------------- headings
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection.}{0.6em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries}{\thesubsubsection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{8pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{8pt}{3pt}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+% ---------------------------------------------------------------- captions
+\captionsetup{font={small,singlespacing},labelfont=bf,justification=centering}
+\captionsetup[figure]{labelsep=period,position=bottom,skip=6pt}
+\captionsetup[table]{labelsep=period,position=top,skip=4pt}
+
+% ---------------------------------------------------------------- footer
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\small Page \thepage\ of \pageref*{LastPage}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[C]{\small Page \thepage\ of \pageref*{LastPage}}}
+
+% ---------------------------------------------------------------- lists
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt}
+
+% ---------------------------------------------------------------- helpers
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\req}[1]{\textbf{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+% small, single-spaced tables
+\newenvironment{dtable}{\small\setstretch{1.1}}{}
+
+% TikZ styles shared by the architecture figures
+\tikzset{
+  every picture/.style={font=\sffamily\scriptsize},
+  comp/.style={draw=iublue,fill=modfill,rounded corners=2pt,align=center,
+    minimum height=8mm,inner sep=3pt,line width=0.5pt},
+  ext/.style={draw=linegray,fill=extfill,rounded corners=2pt,align=center,
+    minimum height=8mm,inner sep=3pt,dashed},
+  % UML deployment node: a box with a 3D top and right face
+  node3d/.style={draw=iublue,fill=boxfill,align=center,inner sep=5pt,
+    append after command={\pgfextra{\let\nd\tikzlastnode
+      \draw[iublue,fill=boxfill!70!iublue!20] (\nd.north west) -- ++(2.5mm,2.5mm) -| ([xshift=2.5mm,yshift=2.5mm]\nd.south east)
+        -- (\nd.south east) -- (\nd.north east) -- cycle;
+      \draw[iublue] (\nd.north east) -- ++(2.5mm,2.5mm);}}},
+  grp/.style={draw=linegray,rounded corners=3pt,inner sep=6pt},
+  dep/.style={-{Stealth[length=2mm]},dashed,draw=black!70},
+  flow/.style={-{Stealth[length=2mm]},draw=black!75},
+  bidir/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]},draw=black!75},
+  lbl/.style={font=\sffamily\tiny,fill=white,inner sep=1pt,align=center},
+}
+% UML stereotype line inside a node: \st{component}
+\newcommand{\st}[1]{{\tiny$\langle\langle$#1$\rangle\rangle$}}
+
+% float pages start at the top instead of being centred vertically
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt}
+\makeatother
+\renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\textfraction}{0.12}
+
+\begin{document}
+
+\input{sections/00-cover}
+\input{sections/01-introduction}
+\input{sections/02-current-architecture}
+\input{sections/03a-overview-decomposition}
+\input{sections/03b-mapping-data}
+\input{sections/03c-security-control-boundary}
+\input{sections/04-subsystem-services}
+\input{sections/05-traceability}
+\input{sections/06-glossary}
+\input{sections/07-references}
+
+\end{document}

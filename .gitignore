@@ -39,3 +39,9 @@ infra/mosquitto/certs/
 infra/mosquitto/passwd
 infra/mosquitto/data/
 *.key
+
+# SDD LaTeX intermediates (sdd/SDD_22COMP1035.pdf is the deliverable)
+sdd/tex/*.aux
+sdd/tex/*.lof
+sdd/tex/*.lot
+sdd/tex/main.pdf

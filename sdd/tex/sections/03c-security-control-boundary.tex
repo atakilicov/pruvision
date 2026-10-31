@@ -1,0 +1,247 @@
+\subsection{Access Control and Security}\label{sec:security}
+
+\subsubsection{Actors, roles and the access matrix}
+
+A user account can belong to several institutions. Each membership carries a \emph{set} of institution roles (Student, Instructor, Institution Admin), because an instructor can also administer the institution. Platform roles (System Admin, Superadmin) are held outside any institution. Besides people, three kinds of non-human clients exist: a Physical Master, identified by its certificate; an external system, identified by an integration API key; and an unauthenticated visitor, who may only sign in, accept an invitation or reset a password.
+
+Table~\ref{tab:access} is the access matrix of the main objects. ``Assigned'' means that instructors act only on the courses they are assigned to; ``own'' means that students see only their own data. Every row is enforced on the server; the clients only hide what the user cannot do.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Access matrix (S Student, I Instructor, A Institution Admin, SA System Admin, SU Superadmin)}\label{tab:access}
+\begin{tabularx}{\textwidth}{@{}P{3.1cm}P{2.3cm}P{3.3cm}P{3.1cm}L@{}}
+\toprule
+\textbf{Object} & \textbf{S} & \textbf{I} & \textbf{A} & \textbf{SA / SU} \\
+\midrule
+Schedule, sessions & own (read) & assigned: read, start, pause, resume, end, cancel, change room & all: read and same commands & -- \\
+Evidence & submit own (bound phone) & read counts & read counts & -- \\
+Attendance records & read own & assigned: read, review & all: read, review & -- \\
+Course policy & -- & assigned: read, change within limits & all: read, change & -- \\
+Institution policy & -- & read & read, change & -- \\
+Users and roles & own profile & own profile & invite, change roles, deactivate, reset phone binding & SU: first admin of an institution \\
+Courses, rooms, terms, timetable & -- & assigned: read & create, change, generate sessions & -- \\
+Physical Masters & -- & -- & register, configure, move, restart, decommission & SA: fleet counts, firmware roll-outs (no rooms, no personal data) \\
+Imports & -- & -- & upload, map, commit & -- \\
+Reports and exports & -- & assigned courses & institution & -- \\
+Audit log & -- & -- & institution log & SU: platform log \\
+Institutions, platform settings & -- & -- & -- & SU: create, suspend, reactivate, settings \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsubsection{Authentication}
+
+\begin{itemize}
+  \item \textbf{Passwords and lockout.} Users sign in with e-mail and password. Five failed attempts lock the account for 15 minutes (UC-01). The failure counter is updated outside the request's transaction, so the failed attempt is still counted when the request ends with an error. Sign-in endpoints have a stricter rate limit than the rest of the API.
+  \item \textbf{Access tokens.} The API issues a JSON Web Token \cite{rfc7519} valid for 15 minutes. It contains the user ID, the selected institution and membership, the roles in that institution, the bound phone ID (students on mobile) and a token type. A token without an institution is a platform token and is accepted only by platform endpoints, so platform staff cannot reach attendance data (FR-16).
+  \item \textbf{Refresh tokens.} Refresh tokens are random values stored as hashes, valid for 30 days on mobile and 12 hours on the web. Each use replaces the token with a new one of the same family. Presenting a token that was already replaced is treated as theft: the whole family is revoked. A refresh re-reads roles, membership status, institution status and the phone binding, so a change reaches the client within one access-token lifetime.
+  \item \textbf{Several institutions.} When an account has more than one membership, sign-in returns a short-lived selection token and the list of institutions; the client exchanges it for tokens of the chosen one. Switching institution later revokes the old token family.
+\end{itemize}
+
+\subsubsection{Authorisation and tenant isolation}
+
+Every request passes the same checks in a fixed order: the token check, the tenant check (which stores the institution from the token in a request-scoped tenant context and rejects suspended institutions), the role check declared on the endpoint, and finally the ownership check in the service (for example, whether the instructor is assigned to the course). The institution is never read from the URL or the request body (DG5). Repositories receive the institution ID explicitly and include it in every query. The end-to-end tests include access attempts from a second institution (for example on rooms, sessions, policies and devices) and expect them to fail.
+
+\subsubsection{Phone binding}
+
+On the first mobile sign-in, a student account is bound to the phone's installation ID (a random UUID created at installation and kept in secure storage). Evidence is accepted only with an access token that carries this binding. Signing in on another phone returns a binding conflict; the app asks the student to confirm and repeats the sign-in with a re-bind flag, so the password just typed serves as re-authentication. The old binding and its tokens are revoked and both events are audited (NFR-S2). An Institution Admin can reset a binding for a student who lost a phone. Instructors and web sessions are not bound.
+
+\subsubsection{Device identity}
+
+A Physical Master generates an elliptic-curve key pair (P-256) on first start and keeps the private key in its own storage. It sends a certificate signing request together with its serial number and an eight-character pairing code shown on its display. When an Institution Admin enters the serial number and code in the web panel, the server's device certificate authority signs a one-year client certificate whose common name is the device ID. Pairing codes are single-use, expire after 15 minutes and are stored only as hashes.
+
+The broker requires a client certificate on the device listener and uses the certificate's common name as the MQTT user name \cite{mosquittoConf}. A pattern-based access list derived from that name allows a device to publish only to its own status, event, acknowledgement, time-request and update-status topics and to subscribe only to its own schedule, configuration, command, time-response, live-count and update topics. A device can therefore neither read another device's session secrets nor impersonate it. Decommissioning revokes the certificate and clears the retained schedule.
+
+\subsubsection{Integrity of attendance evidence}
+
+The broadcast token of a window is derived with HMAC-SHA-256 \cite{rfc2104} from a random 256-bit secret of the session and the window number (Section~\ref{sec:radio}). Without the secret, tokens cannot be predicted, and a token recorded in one window is worthless in the next window or another session. The server accepts BLE evidence only if the observation time, corrected by the phone's clock offset, lies inside the window plus the policy's tolerance. QR evidence is checked against the server's receive time instead of the phone's observation time, because a photo of the code could be forwarded to someone outside the room; only one item of additional evidence per window is counted. These checks do not stop a student from giving the bound phone to a friend; that limit of the approach is documented in the RAD and is the reason why missing evidence goes to a human review instead of an automatic decision.
+
+\subsubsection{Threats and mitigations}
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Threats considered in the design}\label{tab:threats}
+\begin{tabularx}{\textwidth}{@{}P{4.6cm}L@{}}
+\toprule
+\textbf{Threat} & \textbf{Mitigation} \\
+\midrule
+A friend submits evidence with a student's account & Phone binding; evidence only with a bound-phone token; re-binding audited \\
+Replay of a token recorded earlier & Tokens change per session and window; window and tolerance check on the corrected observation time \\
+Forwarding a photo of the QR code & Server receive time must be inside the window; one additional evidence per window \\
+Access to another institution's data & Institution only from the token; tenant ID in every query; cross-tenant e2e tests \\
+Theft of tokens through browser scripts & Web tokens only in \code{httpOnly} cookies handled by the panel's server \\
+Stolen refresh token & Rotation with reuse detection revokes the whole family \\
+Password guessing & Lockout after five failures; rate limits on sign-in \\
+A rogue or cloned classroom device & Device key never leaves the device; certificate per device; broker ACL per certificate; single-use, short-lived pairing codes \\
+Leak of a database copy & Credentials stored only as hashes; session secrets encrypted with a key outside the database \\
+Manipulated firmware & Images are offered through short-lived signed links with a SHA-256 hash and a signature that the device verifies with a pinned key before switching slots (device side planned) \\
+Surveillance concerns & No location data collected; push messages without content; evidence deleted after the retention period \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsection{Global Software Control}\label{sec:control}
+
+\subsubsection{Control flow in the backend}
+
+The backend combines \emph{request-driven} and \emph{event-driven} control. Most work starts with an HTTP request and finishes inside it. Four other sources of control exist:
+
+\begin{enumerate}
+  \item \textbf{MQTT messages} from devices (status, events, acknowledgements, time requests) are routed by a message handler in the \code{devices} module.
+  \item \textbf{Domain events} are written by a service to the \code{OutboxEvent} table in the same transaction as the change that caused them \cite{outbox}. A relay reads pending events and calls the handlers that other modules registered. Delivery is at least once, so every handler is idempotent; a failing handler is retried and given up after ten attempts, and the backlog is shown on the platform health page.
+  \item \textbf{Timers} run periodic jobs (Table~\ref{tab:timers}). Each job processes items in separate transactions, so one failing item does not block the others and is retried at the next run.
+  \item \textbf{Time itself.} Domain decisions read the time from a \code{Clock} service instead of the system clock, so tests can move time forward deterministically.
+\end{enumerate}
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Periodic jobs of the backend}\label{tab:timers}
+\begin{tabularx}{\textwidth}{@{}P{3.0cm}P{1.8cm}L@{}}
+\toprule
+\textbf{Job} & \textbf{Interval} & \textbf{Purpose} \\
+\midrule
+Outbox relay & 1\,s & Deliver pending domain events to their handlers. \\
+Session clock & 30\,s & Start Physical Master sessions at their start time; end active sessions after their last window and paused sessions 30 minutes after it, so every session is evaluated even if nobody ends it. \\
+Device presence & 60\,s & Open an offline alert for devices silent longer than the institution's limit (default 15 minutes). \\
+Retention & 24\,h & Delete old evidence, anonymise old records, delete expired export files. \\
+SIS synchronisation (planned) & 5\,min & Start the daily catalogue run of each connection after its configured hour. \\
+SIS push (planned) & 15\,s & Send one attendance snapshot per changed session, with back-off on errors. \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+Table~\ref{tab:events} lists the domain events that cross module boundaries. They replace direct calls in the direction that would create a dependency cycle.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Domain events between modules}\label{tab:events}
+\begin{tabularx}{\textwidth}{@{}P{5.0cm}P{2.0cm}L@{}}
+\toprule
+\textbf{Event} & \textbf{Producer} & \textbf{Reaction} \\
+\midrule
+SessionStarted & scheduling & attendance: create one Pending record per enrolled student \\
+SessionEnded & scheduling & attendance: add records for late enrolments, evaluate all records \\
+SessionChanged, SessionsGenerated & scheduling & devices: republish the room's schedule \\
+SessionCancelled, SessionMoved & scheduling & notifications: inform students and instructors \\
+PolicyChanged & policy & devices: recompute window plans in schedules \\
+RecordsEvaluated, RecordReviewed & attendance & notifications: inform the student (and the instructor if a review is needed); sis (planned): mark the session for a push \\
+EvidenceAccepted & attendance & devices: send the window's live count to the room's device \\
+DeviceAlertOpened & devices & notifications: inform Institution Admins \\
+OtaStatusReported & devices & platform: update the roll-out target's result \\
+ExportRequested, ValidationRequested, CommitRequested & reporting, import & the same module renders the export or processes the import outside the request \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+Figure~\ref{fig:seq-evidence} shows how the design handles evidence submission (UC-03), and Figure~\ref{fig:seq-end} how a session is ended and evaluated without a request. They refine the analysis sequence diagrams of the RAD (Figures~8 and~9) into the objects of the design.
+
+\begin{figure}[!htbp]
+\centering
+\begin{sequencediagram}
+  \newthread[white]{app}{:Student app}
+  \newinst[0.35]{ctl}{:EvidenceController}
+  \newinst[0.35]{svc}{:EvidenceService}
+  \newinst[0.35]{sch}{:SchedulingFacade}
+  \newinst[0.35]{ver}{:EvidenceVerifier}
+  \newinst[0.35]{db}{:Database}
+  \begin{call}{app}{POST /me/evidence}{ctl}{results}
+    \begin{call}{ctl}{submit(user, items)}{svc}{results}
+      \begin{call}{svc}{find duplicates}{db}{known IDs}
+      \end{call}
+      \begin{call}{svc}{sessionContext(id)}{sch}{windows, secret}
+      \end{call}
+      \begin{callself}{svc}{correct clock}{}
+      \end{callself}
+      \begin{call}{svc}{verify(item, context)}{ver}{window or reason}
+      \end{call}
+      \begin{call}{svc}{insert evidence (tx)}{db}{ok / unique violation}
+      \end{call}
+    \end{call}
+  \end{call}
+\end{sequencediagram}
+\caption{Design sequence of evidence submission}\label{fig:seq-evidence}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{sequencediagram}
+  \newthread[white]{clk}{:SessionClock}
+  \newinst[1.0]{ses}{:SessionsService}
+  \newinst[1.2]{db}{:Database}
+  \newinst[0.5]{rel}{:OutboxRelay}
+  \newinst[0.5]{ev}{:EvaluationHandler}
+  \newinst[0.5]{dev}{:DeviceSchedule}
+  \begin{call}{clk}{tick()}{ses}{}
+    \begin{call}{ses}{save ENDED + SessionEnded (tx)}{db}{}
+    \end{call}
+  \end{call}
+  \begin{call}{rel}{pending events}{db}{SessionEnded}
+  \end{call}
+  \begin{call}{rel}{handle(SessionEnded)}{ev}{}
+    \begin{callself}{ev}{evaluate()}{}
+    \end{callself}
+    \begin{call}{ev}{records + RecordsEvaluated (tx)}{db}{}
+    \end{call}
+  \end{call}
+  \begin{call}{rel}{handle(SessionChanged)}{dev}{}
+  \end{call}
+\end{sequencediagram}
+\caption{Design sequence of session end and evaluation}\label{fig:seq-end}
+\end{figure}
+
+\paragraph{Concurrency.} The API runs on the single-threaded Node.js event loop; concurrency comes from overlapping requests and jobs, not from threads. It is controlled in the database:
+
+\begin{itemize}
+  \item Writes that belong together run in one transaction (a decorator on the service method). E-mails are sent only after the commit.
+  \item Sessions and records carry a version number. Commands compare it on save (\emph{changed meanwhile}), and clients may send \code{If-Match} with the version they displayed (\emph{precondition failed}). This prevents, for example, two instructors reviewing the same record differently.
+  \item Unique constraints decide races that cannot be prevented: two parallel submissions of the same evidence item produce one row and one ``duplicate'' answer.
+  \item Policy versions of one scope are serialised with a PostgreSQL advisory lock.
+\end{itemize}
+
+\subsubsection{Control flow on the devices and phones}
+
+\paragraph{Physical Master.} The firmware runs several FreeRTOS tasks: the network and MQTT client, the NimBLE host, the LVGL display task, the button task and the main loop of \code{master}. Incoming MQTT messages only update shared data (schedule, configuration, pending commands); the main loop evaluates the state machine once per second, decides which token to advertise and which screen to show. Display calls are made under the display lock. This keeps all state transitions in one place, which matches the state machine of RAD Figure~12.
+
+\paragraph{Mobile app.} The app is event-driven. The evidence collector starts and stops scanning from the student's schedule and from operating-system events (Bluetooth state, app moving to the background). On Android, a foreground service sends a tick every five seconds that drives the collector while the screen is off, because JavaScript timers stop when no frames are drawn.
+
+\subsection{Boundary Conditions}\label{sec:boundary}
+
+\subsubsection{Start-up and shutdown}
+
+\begin{itemize}
+  \item \textbf{Server start-up.} Database migrations are applied before the API starts. The API validates its configuration at start and refuses to start with a missing or invalid value. It does not wait for the broker: it connects in the background and reconnects after interruptions, so a broker problem never blocks the web panel or the mobile app. Liveness and readiness endpoints (the latter checks the database) let the container runtime restart a failed process.
+  \item \textbf{Server shutdown.} The API holds no business state in memory. A request interrupted by a shutdown rolls back its transaction; events already committed to the outbox are delivered after the next start. Timers are idempotent, so a missed tick is caught up at the next one.
+  \item \textbf{First start of a Physical Master.} Without a stored identity, the device enters Provisioning: it generates its key, enrols and shows the serial number and pairing code until an administrator claims it (UC-14). A pending enrolment is kept across restarts with the same code until it expires. In the prototype, Wi-Fi credentials are set when the firmware is built; a product version would set them through ESP-IDF's local provisioning.
+  \item \textbf{Normal start of a Physical Master.} Connect to Wi-Fi and the broker, receive the retained schedule and configuration, synchronise time, then move to Ready (Connectivity $\rightarrow$ Config Sync $\rightarrow$ Ready in RAD Figure~12).
+  \item \textbf{Power off and factory reset.} Holding the button for three seconds puts the device into deep sleep; the broker's last-will message marks it offline. Holding it for ten seconds erases the credentials and returns the device to Provisioning; the administrator then decommissions the old registration.
+\end{itemize}
+
+\subsubsection{Failures and exceptional conditions}
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Exceptional conditions and the designed behaviour}\label{tab:boundary}
+\begin{tabularx}{\textwidth}{@{}P{4.4cm}L@{}}
+\toprule
+\textbf{Condition} & \textbf{Behaviour} \\
+\midrule
+Broker or server unreachable from a Physical Master & Offline Operation: keep broadcasting from the stored schedule while time is reliable; reconnect with back-off; on return, receive retained messages and report status (SCN-08). \\
+No reliable time on the device (e.g. after a power cut without network) & Safe Hold: no broadcasting, a message on the display, a Safe Hold alert on the server once a status arrives; the alert closes automatically on recovery. \\
+Device silent beyond the institution's limit & Offline alert to Institution Admins; restart and identify commands are refused while the device does not report, so stale commands do not accumulate at the broker. \\
+Phone without internet during a lecture & Evidence stays in the local queue and is sent when the connection returns; the server corrects the observation time with the phone's clock offset and accepts it within 24 hours (SCN-03). \\
+Phone clock wrong & Correction from the difference between send and receive time; items more than two minutes in the future after correction are excluded with a reason. \\
+Evidence arriving after evaluation & The record is re-evaluated at once; late evidence can raise Review Required to Verified, never lower a status. \\
+Instructor forgets to end a session & The session clock ends it after its last window (30 minutes later if paused) so it is always evaluated. \\
+Device starts broadcasting a few seconds before the server marks the session active & The server answers ``session not active''; the app re-queues the same token after 15 seconds. \\
+Firmware image fails to boot & The bootloader returns to the previous slot; the device reports a rolled-back result and an update alert is opened (device side planned). \\
+Institution suspended & Sign-in and token refresh are refused and refresh tokens are revoked; data is kept unchanged until reactivation. \\
+Outbox handler keeps failing & Event retried up to ten times, then left as given up and visible on the platform health page for manual action. \\
+Mass withdrawal during SIS synchronisation (planned) & A run that would withdraw more than 20\,\% of linked enrolments stops and waits for an administrator's confirmation. \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}

@@ -1,0 +1,115 @@
+\section{Traceability, Deviations and Verification}\label{sec:trace}
+
+\subsection{Requirements to Design}
+
+Table~\ref{tab:fr-trace} shows which design elements realise each functional requirement of the RAD, and Table~\ref{tab:nfr-trace} does the same for the nonfunctional requirements that shaped the architecture.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Functional requirements and the design elements that realise them}\label{tab:fr-trace}
+\begin{tabularx}{\textwidth}{@{}P{1.2cm}L@{}}
+\toprule
+\textbf{FR} & \textbf{Design elements} \\
+\midrule
+FR-01 & \code{identity}: sign-in, tokens with institution and roles, guards in fixed order (Section~\ref{sec:security}) \\
+FR-02 & \code{scheduling}: timetable slots, session generation, \code{/me/schedule}; mobile S01--S02 \\
+FR-03 & HMAC tokens per session and window; Physical Master derivation, Mobile Master plan; packet layout (Section~\ref{sec:radio}) \\
+FR-04 & Mobile evidence collector, SQLite queue, background collection (Section~\ref{sec:decomp}) \\
+FR-05 & \code{EvidenceService} and verifiers per source; unique \code{(student, eventId)} (Section~\ref{sec:rest}) \\
+FR-06 & Rule engine in \code{attendance/domain}; evaluation on \code{SessionEnded}; no absent outcome (Section~\ref{sec:control}) \\
+FR-07 & QR verifier with server receive time; one additional evidence per window; NFC reserved \\
+FR-08 & \code{/me/attendance} and record detail with window-level evidence; mobile S05--S06 \\
+FR-09 & Session state machine, Mobile Master plan and advertiser module, \code{/sessions/\{id\}/live}; mobile I02--I04 \\
+FR-10 & \code{policy} module: versions, limits, snapshot at session start \\
+FR-11 & Review endpoints with mandatory reason, review and audit entry in one transaction \\
+FR-12 & \code{reporting}: course and institution reports, background CSV/PDF exports \\
+FR-13 & User invitations and roles, catalogue CRUD, \code{import} pipeline; web W03--W06 \\
+FR-14 & \code{devices}: provisioning, claims, configuration, presence, alerts, commands; web W07--W08 \\
+FR-15 & Retention job with run log (Section~\ref{sec:data}) \\
+FR-16 & Platform tokens without institution; \code{platform} module; web P01--P03 \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Nonfunctional requirements and the design decisions that address them}\label{tab:nfr-trace}
+\begin{tabularx}{\textwidth}{@{}P{2.4cm}L@{}}
+\toprule
+\textbf{NFR} & \textbf{Design decision} \\
+\midrule
+NFR-R1 & Rule engine returns only Verified or Review Required; Rejected only through a review \\
+NFR-R2, R3 & Client event IDs with a unique constraint; 24-hour acceptance; local queue on the phone \\
+NFR-R4 & Seven-day retained schedule; local token derivation; Offline Operation and Safe Hold \\
+NFR-R5, M4 & Two OTA slots with rollback; signed images; roll-outs to pilot groups \\
+NFR-P1 & Batched submission; session context loaded once per request; one insert per item; no evaluation in the request \\
+NFR-P2 & One set-based evaluation per session in an event handler \\
+NFR-S1, E3 & HMAC tokens; window and tolerance check; no personal data in the packet \\
+NFR-S2 & Phone binding with re-authentication and audit \\
+NFR-S3 & HTTPS; MQTT with mutual TLS and per-device certificates; broker ACL per certificate \\
+NFR-S4 & Institution only from the token; tenant ID in every query; cross-tenant tests \\
+NFR-S5 & \code{audit} module written in the same transaction as the change \\
+NFR-M1, M2 & \code{policy} module; module boundaries checked at build time; evidence verifiers as strategies \\
+NFR-I1, I3 & NestJS, Prisma, PostgreSQL, Next.js, React Native; REST for clients, MQTT for devices \\
+NFR-I4 & Packet layout and background collection designed for iOS limits (Section~\ref{sec:radio}) \\
+NFR-E1, E2, E4 & Import pipeline and JSON import; MQTT topics; CSV/PDF exports \\
+NFR-U4 & Localised error titles, user language in profile and device configuration \\
+NFR-L1, L2 & No location data; content-free push; retention job; server in Turkey \\
+NFR-K2 & Containers on one server (Figure~\ref{fig:deploy}) \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsection{Deviations from the RAD}\label{sec:deviations}
+
+The RAD is not changed; the design refines its analysis model and, in a few places, departs from it for reasons found during design and prototyping. Table~\ref{tab:deviations} lists every deliberate deviation.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Deliberate deviations from the RAD}\label{tab:deviations}
+\begin{tabularx}{\textwidth}{@{}P{4.5cm}P{4.4cm}L@{}}
+\toprule
+\textbf{RAD} & \textbf{Design} & \textbf{Reason} \\
+\midrule
+\code{Institutional}\allowbreak\code{Membership.role}: one role & A set of roles per membership & An instructor can also be an Institution Admin; UC-01 already speaks of roles in the token. \\
+Platform roles not modelled & Separate platform role assignment, platform-scoped tokens & Platform staff have no institution and must not see attendance content. \\
+Session states Scheduled, Active, Paused, Ended & Adds Cancelled & UC-07 cancels lectures (e.g. public holidays). \\
+\code{AttendanceMaster} with subclasses \code{PhysicalMaster}, \code{MobileMaster} & Session field \code{masterType}; \code{PhysicalMaster} is a stored entity, the Mobile Master is the session's operator and phone & Only the physical device has its own life cycle (RAD Figure~12); both still share one evaluation path. \\
+\code{VerificationWindow.}\allowbreak\code{beaconMinor} & Window index and a session secret; tokens derived per window & A stored 16-bit number is predictable and reusable; NFR-S1 requires neither. \\
+Policy linked to the session & Policy versions; the values are copied into the session at start & Past results never change when a policy changes. \\
+ESP32-C3, rectangular E-Ink or TFT display, ABS enclosure about 100$\times$60$\times$25\,mm & ESP32-S3, round 240$\times$240 TFT, printed PETG/ASA enclosure 60$\times$60$\times$24\,mm & Components procured for the prototype; no interface changes. The RAD's mock-up D01 remains rectangular. \\
+MQTT (version 5.0 cited) & MQTT 3.1.1 & Supported by all components; no version-5 feature needed. \\
+Redis and a job queue for background work (planned in early design notes) & Transactional outbox with an in-process relay & One process is enough for the pilot; the outbox already gives reliable delivery without another service. \\
+Push notifications & In-app notification list; push code ready but not enabled & Push requires a paid Apple developer team and a Firebase project, which the prototype does not have. \\
+Integration with a production SIS out of scope & SIS contract designed, module planned & Requested extension; file import remains as specified. \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsection{Design Verification}\label{sec:verification}
+
+The design is checked continuously by automated tests at several levels. The numbers are those of the current development state.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{How the design is verified}\label{tab:tests}
+\begin{tabularx}{\textwidth}{@{}P{3.6cm}P{2.6cm}L@{}}
+\toprule
+\textbf{Level} & \textbf{Tool} & \textbf{What is verified} \\
+\midrule
+Architecture rules & dependency-cruiser & Module boundaries, pure domain code, no database access from controllers, no cycles (on every build) \\
+Backend unit tests (78) & Vitest & Rule engine, session state machine and window plan, verifiers, policy validation, token derivation with test vectors, services with fake repositories \\
+Backend end-to-end tests (69) & Vitest, real PostgreSQL & Every module through HTTP on a separate test database, with a controllable clock; cross-tenant access; MQTT messages with a test broker \\
+Web panel end-to-end tests (23) & Playwright & Administrator flows W01--W10 and P01--P03 against the built API, including device onboarding with a real CSR \\
+Mobile tests (28) & Jest & Packet encoding against the test vectors, evidence matching, QR parsing, session handling, two complete flows through the real screens with a fake API \\
+Firmware self-test & on device & Token test vectors at every start \\
+Field tests & real devices & Android: evidence accepted with the screen off and without opening the app; iOS still to be measured \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+The open design questions are the iOS measurements of the radio layout and of background collection, the Physical Master's MQTT reconnection behaviour under weak Wi-Fi, the device side of firmware updates, and the student information system module.

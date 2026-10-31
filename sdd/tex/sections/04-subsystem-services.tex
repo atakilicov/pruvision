@@ -1,0 +1,246 @@
+\section{Subsystem Services}\label{sec:services}
+
+This section specifies the services that the subsystems offer each other. The backend offers a REST API to the web panel, the mobile app and external systems (Section~\ref{sec:rest}) and an MQTT interface to devices (Section~\ref{sec:device-if}). Inside the backend, modules offer public services to each other (Section~\ref{sec:internal}). The Masters offer the radio interface to the student app (Section~\ref{sec:radio}).
+
+\subsection{REST API}\label{sec:rest}
+
+\subsubsection{Conventions}
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{REST API conventions}\label{tab:conventions}
+\begin{tabularx}{\textwidth}{@{}P{3.0cm}L@{}}
+\toprule
+\textbf{Topic} & \textbf{Convention} \\
+\midrule
+Base path and versions & \code{/api/v1}; an incompatible change gets \code{/api/v2}. \\
+Format & JSON with camel-case names; timestamps in ISO 8601 UTC; identifiers are UUID strings. \\
+State transitions & Sub-resources with \code{POST}, e.g. \code{POST /sessions/\{id\}/start}. \\
+Lists & Cursor pagination: \code{?limit=50\&cursor=...} returns \code{items} and \code{nextCursor}; at most 200 items per page. Filters are explicit query parameters. \\
+Errors & RFC 9457 problem documents \cite{rfc9457} with a stable machine-readable \code{code} (e.g. \code{SESSION\_INVALID\_STATE}), a title in Turkish or English according to \code{Accept-Language}, field errors for validation, and a trace ID. \\
+Concurrency & Mutable objects expose \code{version}; changes may send \code{If-Match}; a mismatch returns 412. \\
+Idempotency & Evidence items carry a client \code{eventId}; repeated items return their original result. \\
+Long operations & \code{202 Accepted} with a resource whose \code{status} the client polls (imports, exports, device commands). \\
+Rate limits & Per client address; a stricter limit on sign-in and device enrolment. \\
+Contract & OpenAPI 3.0 document generated from the controllers and DTOs at build time and published to the \code{contracts} package, from which the clients' types are generated. \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsubsection{Services per module}
+
+The API currently has 141 operations on 114 paths; the complete list with request and response schemas is the OpenAPI document. Table~\ref{tab:api} lists the main operations that realise the use cases of the RAD. Roles are abbreviated as in Table~\ref{tab:access}; ``Pub'' is unauthenticated, ``Dev'' a device before it has a certificate and ``Int'' an external system with an API key.
+
+{\small\setstretch{1.1}
+\begin{longtable}{@{}P{1.3cm}P{5.8cm}P{1.5cm}P{4.9cm}P{1.5cm}@{}}
+\caption{Main REST operations (relative to \code{/api/v1})}\label{tab:api}\\
+\toprule
+\textbf{Verb} & \textbf{Path} & \textbf{Roles} & \textbf{Service} & \textbf{UC} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Verb} & \textbf{Path} & \textbf{Roles} & \textbf{Service} & \textbf{UC} \\
+\midrule
+\endhead
+\multicolumn{5}{@{}l}{\textit{identity, institution}} \\
+POST & \code{/auth/login} & Pub & Sign in; one membership gives tokens, several a selection token & UC-01 \\
+POST & \code{/auth/select-context}, \code{/auth/switch-context} & Pub & Choose or change institution or platform scope & UC-01 \\
+POST & \code{/auth/refresh}, \code{/auth/logout} & Pub, any & Rotate or revoke tokens & UC-01 \\
+POST & \code{/auth/password/forgot}, \code{/reset} & Pub & Password reset by e-mail & UC-01 \\
+GET & \code{/me} & any & Profile, membership, roles & -- \\
+GET, POST & \code{/users}, \code{/users/invitations} & A & List, search, invite with roles & UC-11 \\
+PUT & \code{/users/\{id\}/roles} & A & Replace roles; last admin protected & UC-11 \\
+DELETE & \code{/users/\{id\}/device-binding} & A & Reset a student's phone binding & NFR-S2 \\
+GET, PATCH & \code{/institution/settings} & A & Time zone, language, retention, device offline limit & UC-17 \\
+POST & \code{/platform/institutions}, \code{/\{id\}/suspend} & SU & Create a tenant with its first admin; suspend or reactivate & UC-19 \\
+\multicolumn{5}{@{}l}{\textit{policy}} \\
+GET, PUT & \code{/policies/default} & A (I read) & Institution default and instructor limits; new version & UC-16 \\
+GET, PUT, DELETE & \code{/courses/\{id\}/policy} & I, A & Course policy within limits; back to default & UC-08 \\
+\multicolumn{5}{@{}l}{\textit{scheduling}} \\
+CRUD & \code{/terms}, \code{/rooms}, \code{/courses} & A (I read) & Catalogue & UC-12 \\
+PUT & \code{/courses/\{id\}/instructors} & A & Assign instructors & UC-12 \\
+GET, POST & \code{/courses/\{id\}/enrollments} & A (I read) & Enrol and withdraw students & UC-12 \\
+CRUD & \code{/courses/\{id\}/timetable-slots} & A (I read) & Weekly slots with room and instructor conflict check & UC-12 \\
+POST & \code{/terms/\{id\}/session-generation} & A & Create the term's sessions; dry run possible & UC-12 \\
+GET & \code{/me/schedule} & S, I & Own sessions in a date range & UC-02 \\
+GET, PATCH & \code{/sessions/\{id\}} & S, I, A & Detail; change room, Master type, additional evidence & UC-07 \\
+POST & \code{/sessions/\{id\}/start}, \code{/pause}, \code{/resume}, \code{/end}, \code{/cancel} & I, A & Session state machine & UC-06, UC-07 \\
+GET & \code{/sessions/\{id\}/plan} & I (operator) & Window tokens for the Mobile Master & UC-06 \\
+GET & \code{/sessions/\{id\}/qr} & I, A & QR payload of the current window & UC-04 \\
+\multicolumn{5}{@{}l}{\textit{attendance}} \\
+POST & \code{/me/evidence} & S (bound) & Submit 1--100 evidence items; one result per item & UC-03, UC-04 \\
+GET & \code{/me/attendance}, \code{/me/attendance/records/\{id\}} & S & Own ratios, records and window-level evidence & UC-05 \\
+GET & \code{/sessions/\{id\}/live}, \code{/sessions/\{id\}/records} & I, A & Live window counts; records of a session & UC-06 \\
+GET & \code{/review-queue} & I, A & Records awaiting review & UC-09 \\
+POST & \code{/records/\{id\}/reviews}, \code{/reviews/bulk} & I, A & Approve or reject with a reason & UC-09 \\
+\multicolumn{5}{@{}l}{\textit{devices}} \\
+POST & \code{/device-provisioning/enrolments}, \code{/\{serial\}/poll} & Dev & Enrol with CSR and pairing code; collect certificate & UC-14 \\
+POST & \code{/devices/claims} & A & Register a device to a room and sign its certificate & UC-14 \\
+GET & \code{/devices}, \code{/devices/\{id\}} & A & Fleet and device detail with desired and reported configuration & UC-15 \\
+PATCH & \code{/devices/\{id\}/config} & A & Transmit power, advertising interval, display mode, language & UC-15 \\
+POST & \code{/devices/\{id\}/resync}, \code{/reboot}, \code{/identify} & A & Commands; result in \code{/commands} & UC-15 \\
+PUT, POST & \code{/devices/\{id\}/room}, \code{/decommission} & A & Move or retire a device & UC-14 \\
+GET, POST & \code{/device-alerts}, \code{/\{id\}/acknowledge} & A & Offline, Safe Hold and update alerts & UC-15 \\
+\multicolumn{5}{@{}l}{\textit{reporting, import, platform, audit, notifications}} \\
+GET & \code{/reports/courses/\{id\}}, \code{/reports/institution} & I, A & Ratios per student and session; institution statistics & UC-10, UC-17 \\
+POST, GET & \code{/reports/exports}, \code{/\{id\}/file} & I, A & CSV or PDF export, download for seven days & UC-10 \\
+GET & \code{/dashboard/institution} & A & Today's sessions, reviews and devices & -- \\
+POST, PUT & \code{/imports}, \code{/imports/\{id\}/mapping}, \code{/commit} & A & Upload, map columns, validate, commit & UC-13 \\
+POST & \code{/integrations/imports} & Int & Same pipeline with JSON rows & UC-13 \\
+POST & \code{/platform/firmware-releases}, \code{/firmware-rollouts} & SA & Upload a signed release; roll out to a pilot group & UC-18 \\
+GET & \code{/platform/health}, \code{/platform/fleet} & SA, SU & Service health and fleet without personal data & UC-18 \\
+GET & \code{/audit-log} & A & Institution audit log & NFR-S5 \\
+GET, POST & \code{/me/notifications}, \code{/\{id\}/read} & S, I & In-app notifications & -- \\
+\bottomrule
+\end{longtable}}
+
+\subsubsection{Evidence submission contract}
+
+Evidence submission is the most frequent and the most critical call, so its contract is given in full. The request carries the time the phone sent it and up to 100 items. Each item has a client-generated \code{eventId}, the \code{sessionId} from the student's schedule, the source (\code{BLE} or \code{QR\_CODE}; \code{NFC\_TAG} is reserved), the received identifier or QR payload, the observation time and, for BLE, the RSSI. The client never states the window; the server finds it from the identifier, so a client cannot claim a window it did not observe. The response contains one result per item (Table~\ref{tab:evidence-results}). The client removes every item with a result from its queue and retries only after a network error or a server error.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Results of an evidence item}\label{tab:evidence-results}
+\begin{tabularx}{\textwidth}{@{}P{2.3cm}L@{}}
+\toprule
+\textbf{Result} & \textbf{Meaning} \\
+\midrule
+\code{ACCEPTED} & Stored as valid evidence of the returned window; the record's current status is returned. \\
+\code{DUPLICATE} & The same item was processed before; its original result is returned (NFR-R2). \\
+\code{EXCLUDED} & Stored for transparency but not counted: outside the window and tolerance, older than 24 hours, or in the future after clock correction. \\
+\code{REJECTED} & Not stored: unknown session, not enrolled, session not active, invalid identifier, QR received after the window, additional evidence disabled or already used in this window, token without phone binding, unsupported source. \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsection{Internal Module Interfaces}\label{sec:internal}
+
+Modules call each other only through the classes exported from their \code{index.ts}. Table~\ref{tab:facades} lists the most important ones. All of them take the institution ID explicitly, because they are also called from event handlers that run outside a request.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Public services offered between backend modules}\label{tab:facades}
+\begin{tabularx}{\textwidth}{@{}P{3.4cm}P{2.2cm}L@{}}
+\toprule
+\textbf{Service} & \textbf{Module} & \textbf{Operations offered} \\
+\midrule
+\code{InstitutionDirectory} & institution & Institution status, settings and time zone \\
+\code{MemberDirectory} & identity & Check that users are active members with a given role; names for display \\
+\code{MemberImport} & identity & Create or update members by e-mail, sending invitations (used by import and SIS) \\
+\code{PolicyCatalog} & policy & Policy in force for a course, validation against limits, snapshot for a starting session \\
+\code{SchedulingFacade} & scheduling & Session context for evidence (window plan, tolerance, decrypted secret), enrolment checks, room schedules for devices \\
+\code{CatalogImport} & scheduling & Create or update terms, rooms, courses and enrolments by natural keys \\
+\code{AttendanceStatistics} & attendance & Counts per status and per student for reports \\
+\code{DeviceFleet} & devices & Fleet summary for dashboards and the platform \\
+\code{AuditLog} & audit & Append an entry inside the caller's transaction \\
+\code{Outbox} & shared & Publish an event inside the caller's transaction; subscribe a handler \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsection{Device Interface}\label{sec:device-if}
+
+\subsubsection{Provisioning}
+
+Figure~\ref{fig:seq-prov} shows how a new Physical Master obtains its identity (UC-14, SCN-07). The device and the administrator never exchange secrets directly: the pairing code only proves that the person registering the device can see its display.
+
+\begin{figure}[!htbp]
+\centering
+\begin{sequencediagram}
+  \newthread[white]{dev}{:Physical Master}
+  \newinst[2.6]{api}{:Backend (devices)}
+  \newinst[2.4]{web}{:Web panel (admin)}
+  \newinst[1.2]{mq}{:MQTT broker}
+  \begin{callself}{dev}{key pair, CSR, pairing code}{}
+  \end{callself}
+  \begin{call}{dev}{POST enrolments (serial, code, CSR)}{api}{202 pending}
+  \end{call}
+  \begin{call}{web}{POST /devices/claims (serial, code, room)}{api}{device}
+    \begin{callself}{api}{verify code, sign CSR}{}
+    \end{callself}
+    \mess{api}{retained schedule, config}{mq}
+  \end{call}
+  \begin{call}{dev}{POST poll (code)}{api}{certificate, CA, broker}
+  \end{call}
+  \begin{call}{dev}{CONNECT (client certificate)}{mq}{retained messages}
+  \end{call}
+  \mess{dev}{status: READY}{mq}
+  \mess{mq}{status}{api}
+\end{sequencediagram}
+\caption{Provisioning of a Physical Master}\label{fig:seq-prov}
+\end{figure}
+
+\subsubsection{MQTT topics}
+
+Devices use MQTT 3.1.1 over TLS on port 8883 \cite{mqtt311}. The RAD mentioned MQTT in general and cited version~5.0 \cite{mqtt5}; version 3.1.1 is chosen because the broker, the ESP-IDF client and the test broker used in the backend's end-to-end tests all support it, and the design needs no feature of version~5 (QoS~1, retained messages and the last-will message exist in 3.1.1). All topics are below \code{pv/v1/d/\{deviceId\}/}. The client ID is the device ID, sessions are persistent, keep-alive is 30\,s, and the last-will message on \code{status} reports \code{OFFLINE}.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{MQTT topics of a Physical Master}\label{tab:topics}
+\begin{tabularx}{\textwidth}{@{}P{2.4cm}P{2.0cm}P{1.6cm}L@{}}
+\toprule
+\textbf{Topic} & \textbf{Direction} & \textbf{QoS / ret.} & \textbf{Payload} \\
+\midrule
+\code{schedule} & server $\rightarrow$ device & 1 / yes & Room name; for each Physical Master session of the next seven days: course code and title, instructor, enrolled count, times, tolerance, QR flag, session secret and window plan. An empty retained message means decommissioned. \\
+\code{config/desired} & server $\rightarrow$ device & 1 / yes & Version, transmit power ($-24$ to $+20$\,dBm), advertising interval (100--10,240\,ms), display mode, language \\
+\code{config/reported} & device $\rightarrow$ server & 1 / no & Applied configuration version \\
+\code{cmd}, \code{cmd/ack} & both & 1 / no & Re-sync, reboot, identify (flash display and LED for 30\,s), stop identify; answer OK or error \\
+\code{status} & device $\rightarrow$ server & 1 / no & State of RAD Figure~12, firmware version, configuration and schedule versions, time source; on every change and every 60\,s \\
+\code{events} & device $\rightarrow$ server & 1 / no & Safe Hold entered or left, broadcast started or stopped, button actions \\
+\code{time/req}, \code{time/res} & both & 0 / no & Device and server timestamps to cross-check SNTP \\
+\code{live} & server $\rightarrow$ device & 0 / no & Students with valid evidence in the open window and enrolled count, for the display \\
+\code{ota}, \code{ota/status} & both & 1 / no & Firmware offer (version, signed short-lived link, SHA-256, signature); progress and result \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+The schedule contains the window plan exactly as the server will create it when it starts the session at its start time. The device can therefore broadcast the right token in every window without asking the server (DG3). A new schedule is published whenever a session of the room changes, sessions are generated or a policy changes; after a pause, the shifted windows arrive in the new schedule. Retained schedules contain session secrets, so they are readable only with the device's own certificate and cover at most seven days.
+
+\subsection{Radio Interface}\label{sec:radio}
+
+\subsubsection{Token derivation}
+
+All three implementations (backend, firmware, mobile app tests) use the same definitions. With \code{s} the 32-byte session secret and \code{w} the window number as one byte:
+
+\begin{center}
+\begin{tabular}{@{}l@{}}
+\code{bleToken(w) = first 16 bytes of HMAC-SHA-256(s, "PV1|BLE|" || w)} \\
+\code{qrMac(w)\ \ \ = first 12 bytes of HMAC-SHA-256(s, "PV1|QR|" || w)} \\
+\code{QR payload\ \ = "pvq1." base64url(sessionId) "." w "." base64url(qrMac(w))} \\
+\end{tabular}
+\end{center}
+
+Shared test vectors (for example, with \code{s} = bytes 0x00 to 0x1f, \code{bleToken(1)} = \code{3e95d567\ldots df39ef6d}) are checked by the backend's unit tests, the mobile app's tests and the firmware at every start. The Physical Master derives tokens locally from the secret in its schedule. The Mobile Master never receives the secret: it downloads the tokens of one session from \code{/sessions/\{id\}/plan}.
+
+\subsubsection{Advertising packet}
+
+The packet layout was chosen after measurements on Android phones in WP3 and is designed around the strictest receiver, an iPhone scanning in the background. iOS scans in the background only for known service UUIDs \cite{appleCB}, and when it scans passively it does not request the scan response \cite{appleForum}. The fixed PRUVISION UUID and a part of the token therefore have to be in the main advertising packet.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{BLE advertising layout of a Physical Master (legacy, non-connectable, scannable)}\label{tab:packet}
+\begin{tabularx}{\textwidth}{@{}P{3.0cm}L@{}}
+\toprule
+\textbf{Part} & \textbf{Content} \\
+\midrule
+Advertising data (30 of 31 bytes) & Fixed PRUVISION 128-bit service UUID \code{0aee33cd-f46f-4fab-9f40-77fd713135c2}; manufacturer-specific data with the first 8 bytes of the token. No flags field, because the device does not accept connections and the space is needed. \\
+Scan response & The full 16-byte token as a 128-bit service UUID and the local name \code{PV}; read by phones that scan actively (foreground). \\
+Address & A new non-resolvable private address for every token, so a phone that reports a known device only once in the background treats every window as a new device. \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+The backend accepts either the first 8 or all 16 bytes of the token and compares them in constant time. The manufacturer data currently uses a placeholder company identifier; a product would use an identifier assigned by the Bluetooth SIG \cite{btAssigned}. An iPhone Mobile Master can advertise only a local name and service UUIDs \cite{appleAdvertise}, so it sends the fixed UUID and the token as a second UUID and the operating system decides where they are placed; a student iPhone in the background may miss it. This limit is accepted and documented for instructors; Android phones advertise the same layout as the Physical Master. The evidence on Android was measured: on a Samsung phone, evidence was accepted 2--25 seconds after a window opened, also with the screen off and with the app not opened by the user. iOS reception with this layout has not been measured yet.
+
+\subsection{Integration Interfaces}\label{sec:integration}
+
+\begin{itemize}
+  \item \textbf{File and JSON import} (NFR-E1, UC-13). CSV or XLSX files with users, courses, rooms or enrolments are uploaded in the web panel; the server proposes a column mapping from Turkish and English headers, validates every row and commits only valid rows. Rows are matched by natural keys (e-mail, room name, term and course code), so importing the same file twice changes nothing, and an import never removes data. An external system can send the same rows as JSON to \code{/integrations/imports} with an institution API key.
+  \item \textbf{Export} (NFR-E4). Course and institution reports are exported as CSV or PDF files in the background and offered for download for seven days; every export is audited.
+  \item \textbf{Student information system} (planned, scope extension). The RAD excluded integration with a specific university's production system. A contract with a student information system (first EduMetrics, a PHP and MySQL system) has been designed in \code{sdd/sis-integration.md} and implemented on the EduMetrics side. PRUVISION is the active party in both directions: it pulls terms, sections, instructors and enrolments daily, and pushes the complete attendance of a session whenever a result changes, with a revision number so that a repeated or late request cannot overwrite newer data. Statuses are mapped without creating absences from missing evidence: Verified and Manually Approved become ``present'', Rejected becomes ``absent'' and Review Required becomes ``under review''. The PRUVISION module is not yet implemented.
+\end{itemize}

@@ -1,0 +1,268 @@
+\section{Proposed Software Architecture}\label{sec:proposed}
+
+\subsection{Overview}
+
+PRUVISION combines two architectural styles. Phones and browsers talk to a central server in a \textbf{client--server} style over a JSON REST API. Classroom devices are connected through a \textbf{publish--subscribe} broker, because they are behind campus networks, may be offline for hours and must receive configuration that was changed while they were away. A third channel, the BLE radio, carries no data back to the server at all: it only lets a student's phone prove that it was in the room. Figure~\ref{fig:arch} shows the subsystems and the connectors between them.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % clients
+  \node[comp,minimum width=3.4cm] (ins) at (0,5.0) {\st{subsystem}\\\textbf{Instructor mobile app}\\React Native (Expo)\\Mobile Master advertiser};
+  \node[comp,minimum width=3.4cm] (stu) at (0,2.5) {\st{subsystem}\\\textbf{Student mobile app}\\React Native (Expo)\\BLE scanner, evidence queue};
+  \node[comp,minimum width=3.4cm] (pm)  at (0,-0.2) {\st{subsystem}\\\textbf{Physical Master}\\ESP32-S3 firmware\\BLE advertiser, display};
+  \node[ext,minimum width=2.6cm] (browser) at (4.6,7.4) {Administrator's browser};
+  \node[comp,minimum width=3.3cm] (web) at (8.6,7.4) {\st{subsystem}\\\textbf{Web panel}\\Next.js (BFF)};
+  % server
+  \node[comp,minimum width=3.6cm,minimum height=4.2cm,fill=modfill!60] (api) at (8.6,3.4) {};
+  \node[anchor=north,align=center] at (api.north) {\st{subsystem}\\\textbf{Backend API}\\NestJS modular monolith};
+  \node[font=\sffamily\tiny,align=center] at ([yshift=-4mm]api.center) {identity $\cdot$ institution $\cdot$ policy\\scheduling $\cdot$ attendance\\devices $\cdot$ import $\cdot$ reporting\\platform $\cdot$ audit $\cdot$ notifications\\sis (planned)};
+  \node[comp,minimum width=2.7cm] (broker) at (4.6,-0.2) {\st{subsystem}\\\textbf{MQTT broker}\\Eclipse Mosquitto};
+  \node[comp,minimum width=2.6cm,fill=boxfill] (db) at (13.6,3.75) {\st{database}\\\textbf{PostgreSQL}};
+  % external systems
+  \node[ext,minimum width=2.6cm] (sis) at (13.6,5.0) {Student information\\system (e.g. EduMetrics)};
+  \node[ext,minimum width=2.6cm] (mail) at (13.6,2.5) {SMTP mail server};
+  \node[ext,minimum width=2.6cm] (push) at (13.6,1.55) {FCM / APNs};
+  % connectors
+  \draw[flow] (browser) -- node[lbl,above]{HTTPS} (web);
+  \draw[flow] (web) -- node[lbl,left]{REST/JSON (server side)} (api);
+  \draw[flow] (ins.east) -- node[lbl,above,sloped]{HTTPS REST} (api.west |- ins.east);
+  \draw[flow] (stu.east) -- node[lbl,above]{HTTPS REST} (api.west |- stu.east);
+  \draw[bidir] (pm) -- node[lbl,above]{MQTT, mTLS} (broker);
+  \draw[bidir] (broker.east) -| node[lbl,pos=0.3,above]{MQTT} ([xshift=-6mm]api.south);
+  \draw[flow,dashed] (pm.south) -- ++(0,-0.5) -| node[lbl,pos=0.25,below]{HTTPS (one-time enrolment)} ([xshift=6mm]api.south);
+  \draw[flow] (api.east |- db) -- node[lbl,above]{SQL (Prisma)} (db);
+  \draw[flow] (api.east |- sis) -- node[lbl,above]{HTTPS} (sis);
+  \draw[flow] (api.east |- mail) -- node[lbl,above]{SMTP} (mail);
+  \draw[flow] (api.east |- push) -- node[lbl,above]{push (no content)} (push);
+  % radio
+  \draw[-{Stealth[length=2mm]},densely dotted,very thick,draw=iublue] (pm.north) -- node[lbl,right]{BLE advertising} (stu.south);
+  \draw[-{Stealth[length=2mm]},densely dotted,very thick,draw=iublue] (ins.south) -- node[lbl,right]{BLE advertising} (stu.north);
+\end{tikzpicture}
+\caption{Subsystems of PRUVISION and their connectors (dashed boxes are external systems; dotted arrows are radio links)}\label{fig:arch}
+\end{figure}
+
+The main architectural decisions are:
+
+\begin{enumerate}
+  \item \textbf{One backend, many modules.} All server logic lives in one NestJS application divided into modules with explicit public interfaces (Section~\ref{sec:decomp}). NestJS modules encapsulate their providers and expose only what they export \cite{nestModules}; the design adds build-time rules on top of that.
+  \item \textbf{The server is the only source of truth.} Phones and devices hold copies (the schedule, queued evidence) but never decide an attendance result. Evaluation, review and reporting happen only on the server.
+  \item \textbf{Devices never receive commands they must answer immediately.} Everything a Physical Master needs for the next seven days, including the secrets to derive identifiers, is pushed as a retained message. The device can then operate alone when the connection breaks (DG3).
+  \item \textbf{One API contract.} The REST API is described by an OpenAPI document generated from the server code; the web panel and the mobile app import types generated from it (DG12).
+  \item \textbf{State changes across modules travel as events} written to an outbox table in the same database transaction (Section~\ref{sec:control}), so no change is lost between the commit and the reaction.
+\end{enumerate}
+
+\subsection{Subsystem Decomposition}\label{sec:decomp}
+
+The system is decomposed into six subsystems (Figure~\ref{fig:arch}). Table~\ref{tab:subsystems} gives their responsibilities, and the following subsections describe the internal structure of each.
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Subsystems and their responsibilities}\label{tab:subsystems}
+\begin{tabularx}{\textwidth}{@{}P{3.0cm}LP{3.4cm}@{}}
+\toprule
+\textbf{Subsystem} & \textbf{Responsibility} & \textbf{Technology} \\
+\midrule
+Backend API & Identity and access, institutions, policies, timetable and sessions, evidence verification and evaluation, reviews, devices, imports, reporting, platform operations, audit, notifications. & NestJS 12, TypeScript 6, Prisma 7 \\
+Database & Persistent state of all modules; the outbox of pending events. & PostgreSQL 17 \\
+MQTT broker & Delivery of schedules, configuration and commands to devices and of device status to the backend; per-device access rules. & Eclipse Mosquitto 2 \\
+Web panel & Screens for Institution Admins (W01--W10) and platform staff (P01--P03); keeps the user's tokens on the server side. & Next.js 16, React 19 \\
+Mobile app & One app for students (S01--S07) and instructors (I01--I08): schedule, evidence capture, QR evidence, records, Mobile Master, live counts, reviews, course policy and reports. & Expo SDK 58, React Native 0.88 \\
+Physical Master & Provisioning, schedule storage, identifier derivation, BLE advertising, round status display, offline operation and Safe Hold. & ESP32-S3, ESP-IDF 6.1, NimBLE, LVGL 9 \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\subsubsection{Backend API}
+
+The backend is a \textbf{modular monolith}: one process and one deployable image, divided into twelve modules. The six modules required by NFR-M2 (identity, institution, scheduling, attendance, devices, reporting) are kept. Five supporting modules take responsibilities that the RAD names but does not place in a module (policy, import, platform, audit, notifications), and a twelfth module, \texttt{sis}, is planned for a student information system connection (Section~\ref{sec:integration}).
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Backend modules}\label{tab:modules}
+\begin{tabularx}{\textwidth}{@{}P{2.2cm}LP{3.6cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Responsibility} & \textbf{RAD elements} \\
+\midrule
+\code{institution} & Tenants, their status (active or suspended) and settings: time zone, language, retention periods, device offline limit. & Institution; UC-17, UC-19 \\
+\code{identity} & Accounts, passwords and lockout, tokens, invitations, password reset, memberships with roles, platform roles, student phone binding, integration API keys. & UserAccount, InstitutionalMembership; UC-01, UC-11; NFR-S2 \\
+\code{policy} & Institution default policy, instructor limits, course policy versions and the snapshot copied into a session. & AttendancePolicy; UC-08, UC-16 \\
+\code{scheduling} & Terms, days without classes, rooms, courses, instructor assignment, enrolments, weekly timetable slots, session generation, the session state machine and its verification windows, session secrets. & Course, Room, Enrollment, AttendanceSession, VerificationWindow; UC-02, UC-06, UC-07, UC-12 \\
+\code{attendance} & Evidence intake and verification per source, attendance records, the rule engine, the review workflow, per-student statistics. & AttendanceRecord, AttendanceEvidence, AttendanceReview; UC-03--UC-05, UC-09 \\
+\code{devices} & Physical Master registry, enrolment and certificates, device schedule builder, MQTT gateway, desired and reported configuration, presence monitoring, alerts and commands. & PhysicalMaster; UC-14, UC-15 \\
+\code{reporting} & Dashboards, course and institution reports, CSV/PDF exports, retention runs. & UC-10, UC-17 \\
+\code{import} & File upload, column mapping, row validation and commit; JSON import for external systems. & DataImportJob; UC-13 \\
+\code{platform} & Firmware releases, roll-outs to pilot groups, fleet overview, service health. & UC-18 \\
+\code{audit} & Append-only log of security- and decision-relevant actions. & NFR-S5 \\
+\code{notifications} & In-app notification list, push and e-mail delivery. & S07 \\
+\code{sis} (planned) & Catalogue synchronisation from a student information system and attendance push back to it. & UC-13 (extended) \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\paragraph{Module dependencies.} A module may call another module only through the services exported by that module's public entry file (\code{index.ts}), and the dependencies must form a directed acyclic graph. Figure~\ref{fig:modules} shows the resulting layers: a module depends only on modules in lower layers. The \code{audit} module is used by every module and is drawn separately. When a change in a lower module must cause a reaction in an upper one (for example, a changed session in \code{scheduling} must reach the device schedule built by \code{devices}), the lower module publishes an event and the upper module subscribes to it. The lower module never calls upwards, so no cycle arises.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  pkg/.style={comp,text width=2.2cm,minimum height=7mm,inner sep=2pt},
+  band/.style={draw=linegray,fill=boxfill,rounded corners=2pt}]
+  \foreach \y/\t in {0/Layer 0,1.25/Layer 1,2.5/Layer 2,3.75/Layer 3,5.0/Layer 4,6.25/Layer 5}{
+    \fill[boxfill] (-0.4,\y-0.5) rectangle (14.3,\y+0.5);
+    \node[anchor=west,font=\sffamily\tiny\bfseries,text=black!60] at (-0.35,\y+0.3) {\t};}
+  \node[pkg] (inst) at (3.6,0) {\st{module}\\institution};
+  \node[pkg] (pol)  at (8.6,0) {\st{module}\\policy};
+  \node[pkg] (idn)  at (3.6,1.25) {\st{module}\\identity};
+  \node[pkg] (sch)  at (6.0,2.5) {\st{module}\\scheduling};
+  \node[pkg] (att)  at (6.0,3.75) {\st{module}\\attendance};
+  \node[pkg] (imp)  at (2.5,3.75) {\st{module}\\import};
+  \node[pkg] (dev)  at (8.8,5.0) {\st{module}\\devices};
+  \node[pkg] (rep)  at (2.5,6.25) {\st{module}\\reporting};
+  \node[pkg] (not)  at (5.2,6.25) {\st{module}\\notifications};
+  \node[pkg] (plt)  at (11.6,6.25) {\st{module}\\platform};
+  \node[pkg,dashed] (sis) at (8.0,6.25) {\st{module}\\sis (planned)};
+  \node[pkg,fill=extfill,minimum height=4.6cm,minimum width=1.6cm] (aud) at (13.4,2.0) {};
+  \node[align=center] at (aud) {\st{module}\\audit\\[2pt]\tiny used by\\\tiny all modules};
+  \draw[dep] (idn) -- (inst);
+  \draw[dep] (sch) -- (idn);
+  \draw[dep] (sch.south) -- ++(0,-0.35) -| (inst.north east);
+  \draw[dep] (sch) -- (pol);
+  \draw[dep] (att) -- (sch);
+  \draw[dep] (att.west) -| ([xshift=4mm]idn.north);
+  \draw[dep] (imp) -- (idn);
+  \draw[dep] (imp.south east) -- (sch.west);
+  \draw[dep] (dev) -- (att);
+  \draw[dep] (dev.south) -- ++(0,-0.3) -| (sch.north east);
+  \draw[dep] (dev.east) -| (pol.north east);
+  \draw[dep] (plt) -- (dev);
+  \draw[dep] (sis) -- (att);
+\end{tikzpicture}
+\caption{Layers of the backend modules (dashed arrows: ``uses''; edges of reporting and notifications are listed in Table~\ref{tab:moddeps})}\label{fig:modules}
+\end{figure}
+
+\begin{table}[!htbp]
+\begin{dtable}
+\caption{Synchronous module dependencies (all modules also use \code{audit})}\label{tab:moddeps}
+\begin{tabularx}{\textwidth}{@{}P{2.4cm}LP{5.3cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Uses} & \textbf{Through (examples)} \\
+\midrule
+institution, policy & -- & -- \\
+identity & institution & \code{InstitutionDirectory} \\
+scheduling & identity, institution, policy & \code{MemberDirectory}, \code{PolicyCatalog} \\
+attendance & identity, scheduling & \code{SchedulingFacade} (session context) \\
+import & identity, scheduling & \code{MemberImport}, \code{CatalogImport} \\
+devices & scheduling, attendance, institution, policy & schedule data, live window counts \\
+platform & devices, identity, institution & \code{DeviceFleet}, firmware offers \\
+reporting & scheduling, attendance, devices, identity, institution, policy & \code{AttendanceStatistics}, \code{DeviceFleet} \\
+notifications & attendance, devices, identity, institution, scheduling & event types it subscribes to, recipients \\
+sis (planned) & identity, scheduling, attendance & \code{MemberImport}, records of a session \\
+\bottomrule
+\end{tabularx}
+\end{dtable}
+\end{table}
+
+\paragraph{Layers inside a module.} Each feature of a module (for example rooms, courses or sessions in \code{scheduling}) is organised in three layers: a \emph{controller} that handles HTTP (routes, role checks, request and response data transfer objects), a \emph{service} that holds the use case (tenant scope, ownership checks, transactions, events) and a \emph{repository} that runs the database queries. Features with rich rules (the session state machine, evidence verification and evaluation, policy validation, device state and identity rules) also have a \code{domain} folder written in plain TypeScript without any framework, so the rules of the RAD's state machines (Figures~11 and~12 of the RAD) can be unit tested without a database. Where a domain object is loaded and saved as a whole (sessions, attendance records), the service depends on a repository \emph{port} (an abstract class) and the database code is an adapter behind it. Figure~\ref{fig:layers} shows both variants.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,l/.style={comp,minimum width=3.6cm,minimum height=7mm}]
+  % simple feature
+  \node[font=\sffamily\scriptsize\bfseries] at (0,4.4) {Simple feature (e.g. rooms)};
+  \node[l] (c1) at (0,3.6) {\st{controller} RoomsController};
+  \node[l] (s1) at (0,2.4) {\st{service} RoomsService};
+  \node[l] (r1) at (0,1.2) {\st{repository} RoomsRepository};
+  \node[l,fill=boxfill] (p1) at (0,0) {Prisma client};
+  \draw[dep] (c1) -- (s1); \draw[dep] (s1) -- (r1); \draw[dep] (r1) -- (p1);
+  % rich feature
+  \node[font=\sffamily\scriptsize\bfseries] at (7.7,4.4) {Rich feature (e.g. sessions)};
+  \node[l] (c2) at (5.0,3.6) {\st{controller} SessionsController};
+  \node[l] (s2) at (5.0,2.4) {\st{service} SessionsService};
+  \node[l,fill=extfill] (d2) at (10.4,2.4) {\st{domain} AttendanceSession\\(state machine, window plan)};
+  \node[l] (port) at (5.0,1.2) {\st{port} SessionRepository};
+  \node[l] (ad) at (10.4,1.2) {\st{adapter} SessionPrismaRepository};
+  \node[l,fill=boxfill] (p2) at (10.4,0) {Prisma client};
+  \draw[dep] (c2) -- (s2); \draw[dep] (s2) -- (d2); \draw[dep] (s2) -- (port);
+  \draw[-{Triangle[open,length=2.5mm]},dashed] (ad) -- node[lbl,above]{implements} (port);
+  \draw[dep] (ad) -- (d2); \draw[dep] (ad) -- (p2);
+\end{tikzpicture}
+\caption{Layers of a simple and of a rich feature inside a backend module}\label{fig:layers}
+\end{figure}
+
+The layering rules are checked automatically on every build by a dependency checker (\code{dependency-}\allowbreak\code{cruiser}): a module may import another module only through its \code{index.ts}; the shared kernel may not import any business module; \code{domain} code may not import NestJS, Prisma, MQTT or HTTP libraries; controllers may not use the database client; and no import cycle is allowed. Services never throw HTTP errors. They throw a \code{DomainError} with a kind and a stable code, and one global filter translates it into an HTTP status and an RFC~9457 problem document \cite{rfc9457}.
+
+\paragraph{Shared kernel.} A small \code{shared} folder holds code without business rules that every module needs: authentication guards and role decorators, the tenant context, the outbox publisher and relay, the clock abstraction (so tests can control time), the secret box used to encrypt session secrets, the identifier functions of Section~\ref{sec:radio}, pagination helpers, CSV writing, file storage and e-mail transport.
+
+\subsubsection{Web Panel}
+
+The web panel is a Next.js application using the App Router. Pages are React Server Components by default: they fetch data on the server with the user's access token and send HTML to the browser, so neither the data-access code nor the tokens reach the browser. Interactive parts (forms, dialogs, the command palette, the 3D device view) are Client Components. The panel acts as a \emph{backend for frontend}: it stores the API tokens in \code{httpOnly} cookies, and a \code{proxy.ts} file, which Next.js runs before each request \cite{nextProxy}, renews the access token with the refresh token when it has expired.
+
+The code is grouped by feature (\code{features/devices}, \code{features/imports}, \ldots). Each feature has server-only queries, Server Actions for changes and its components; only \code{lib/api} talks to the backend, using a client typed from the OpenAPI document. Two route groups share one application: \code{(panel)} for Institution Admins and \code{(platform)} for System Admins and Superadmins, so platform staff never see attendance content. The visual language follows the RAD mock-ups; the details of the panel's interaction design (a dock and command palette instead of a sidebar, a 3D model of the Physical Master generated from the enclosure's CAD model) are recorded in \code{sdd/web-design.md}.
+
+\subsubsection{Mobile Application}
+
+One React Native application serves both students and instructors; the screens shown depend on the role in the selected institution. It is built with Expo and Expo Router. BLE scanning and advertising need native code, so the app runs as an Expo development build rather than in Expo Go \cite{expoDev}. Figure~\ref{fig:mobile} shows its components.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,m/.style={comp,text width=2.7cm,minimum height=9mm}]
+  \node[comp,text width=15.8cm] (routes) at (6.6,4.3) {\st{UI} Screens (Expo Router): M01--M03 sign-in, onboarding, accounts $\cdot$ S01--S07 student tabs $\cdot$ I01--I08 instructor tabs};
+  \node[m] (auth) at (0.0,2.7) {\st{component}\\lib/auth: session, token refresh, phone binding};
+  \node[m] (apic) at (4.0,2.7) {\st{component}\\lib/api: typed REST client, query cache};
+  \node[m] (evid) at (8.6,2.7) {\st{component}\\lib/evidence: collector, matching, queue, QR};
+  \node[m] (mast) at (13.2,2.7) {\st{component}\\lib/master: Mobile Master window timing};
+  \node[m,fill=boxfill] (sec) at (0.0,0.9) {SecureStore\\refresh token, installation ID};
+  \node[m,fill=extfill] (bg) at (3.6,0.9) {\st{native module}\\attendance-background (Android), background-time (iOS)};
+  \node[m,fill=boxfill] (sql) at (7.2,0.9) {SQLite\\evidence queue, last schedule};
+  \node[m] (ble) at (10.6,0.9) {\st{component}\\lib/ble: scanner, encoding, packet layout};
+  \node[m,fill=extfill] (adv) at (14.0,0.9) {\st{native module}\\ble-advertiser (Swift, Kotlin)};
+  \node[m,fill=boxfill] (blem) at (10.6,-0.7) {react-native-ble-manager};
+  \foreach \n in {auth,apic,evid,mast}{\draw[dep] (routes.south -| \n) -- (\n);}
+  \draw[dep] (auth) -- (sec); \draw[dep] (evid) -- (sql); \draw[dep] (evid) -- (ble);
+  \draw[dep] (evid) -- (apic); \draw[dep] (apic) -- (auth);
+  \draw[dep] (mast) -- (adv); \draw[dep] (ble) -- (blem);
+  \draw[dep] (bg.north east) -- (evid.south west);
+\end{tikzpicture}
+\caption{Components of the mobile application}\label{fig:mobile}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Evidence collector.} Scans only while a lecture from the student's schedule is in progress, matches received tokens against that schedule, stores one observation per session and token in a local SQLite queue and sends the queue in batches of up to 100 items. It retries only after network errors and server errors; every other answer removes the item from the queue (DG2). The last schedule is stored too, so a phone that opens the app in a classroom without internet still collects evidence.
+  \item \textbf{Background collection.} On Android, an exact alarm two minutes before each lecture starts a foreground service that runs the same collector without the user interface; it was verified on a Samsung phone with the screen off and with the app never opened. On iOS, a scan filtered on the fixed PRUVISION service UUID stays registered while the student is signed in, and the operating system wakes the app when a Master is detected; this path is implemented but not yet tested on an iPhone.
+  \item \textbf{Mobile Master.} The instructor's phone fetches the token plan of one session and advertises the token of the current window through a small native module (Swift \code{CBPeripheralManager} on iOS, Kotlin \code{BluetoothLeAdvertiser} on Android).
+  \item \textbf{Token logic is not duplicated.} The app never derives tokens; it only encodes and decodes the packet layout, which is unit-tested against the test vectors shared with the firmware and the backend.
+\end{itemize}
+
+\subsubsection{Physical Master Firmware}
+
+The firmware is written in C on ESP-IDF and FreeRTOS. Figure~\ref{fig:firmware} shows its components. The control flow is simple: on start, \code{main} checks whether the device holds an identity (device ID, certificate, broker address) in non-volatile storage. Without one it runs \code{provisioning}; with one it starts \code{link} (the MQTT connection) and \code{master}, which evaluates the device state machine of RAD Figure~12 once per second.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,f/.style={comp,text width=2.3cm,minimum height=9mm}]
+  \node[f] (main) at (6.8,4.8) {\st{component}\\main: start-up};
+  \node[f] (prov) at (1.4,3.2) {\st{component}\\provisioning: key pair, CSR, pairing code};
+  \node[f] (link) at (6.8,3.2) {\st{component}\\link: MQTT over mTLS};
+  \node[f] (mast) at (12.2,3.2) {\st{component}\\master: state machine (1\,Hz)};
+  \node[f] (ident) at (0.0,1.3) {\st{component}\\identity: NVS storage};
+  \node[f] (net) at (2.8,1.3) {\st{component}\\net: Wi-Fi};
+  \node[f] (sched) at (5.6,1.3) {\st{component}\\schedule: 7-day plan};
+  \node[f] (time) at (8.4,1.3) {\st{component}\\timesync: SNTP, server check};
+  \node[f] (tok) at (11.2,1.3) {\st{component}\\tokens: HMAC-SHA-256};
+  \node[f] (beacon) at (14.0,1.3) {\st{component}\\beacon: NimBLE advertising};
+  \node[f] (ui) at (12.6,-0.4) {\st{component}\\ui, display: LVGL, GC9A01};
+  \node[f] (btn) at (9.8,-0.4) {\st{component}\\button, led};
+  \draw[dep] (main) -- (prov); \draw[dep] (main) -- (link); \draw[dep] (main) -- (mast);
+  \draw[dep] (prov) -- (ident); \draw[dep] (prov) -- (net); \draw[dep] (link) -- (net);
+  \draw[dep] (link) -- (ident.north east);
+  \draw[dep] (mast) -- (link); \draw[dep] (mast) -- (sched); \draw[dep] (mast) -- (time);
+  \draw[dep] (mast) -- (tok); \draw[dep] (mast) -- (beacon);
+  \draw[dep] (mast.south -| ui.north) -- (ui.north);
+  \draw[dep] (ui.north |- 0,0.3) -| (btn.north);
+\end{tikzpicture}
+\caption{Components of the Physical Master firmware}\label{fig:firmware}
+\end{figure}
+
+The token code (\code{tokens.c}) uses the PSA cryptography interface of mbedTLS and checks the shared test vectors at start-up, so a firmware build that derives different tokens than the backend is detected immediately. The display shows one screen per device state, following a slot table that fixes the position and maximum width of every text on the 240$\times$240 round display.

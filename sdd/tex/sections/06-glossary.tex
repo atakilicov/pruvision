@@ -1,0 +1,29 @@
+\section{Glossary}\label{sec:glossary}
+
+The terms of the RAD glossary keep their meaning. The following terms are introduced by the design.
+
+\begin{description}[leftmargin=0pt,itemsep=1pt]
+  \item[Access token:] A short-lived signed token (15 minutes) that identifies the user, the selected institution, the roles and, for students on mobile, the bound phone.
+  \item[Adapter:] A class that implements a repository port with a concrete technology, here the Prisma client.
+  \item[Backend for frontend (BFF):] A server that belongs to one user interface and calls the API on its behalf; the web panel's Next.js server keeps the user's tokens so the browser never sees them.
+  \item[Device certificate authority:] The key pair with which the backend signs the client certificates of Physical Masters.
+  \item[Domain error:] An error thrown by a service with a kind and a stable code; translated into an HTTP problem document at the edge of the API.
+  \item[Domain event:] A record that something happened in a module (e.g. SessionEnded), written to the outbox and handled by other modules.
+  \item[Facade:] A class exported by a module that offers a narrow set of operations to other modules.
+  \item[Identifier secret:] The random 256-bit value of a session from which its broadcast tokens and QR codes are derived; stored encrypted on the server and sent only to the device of the session's room.
+  \item[Modular monolith:] One deployable application whose code is divided into modules with enforced boundaries.
+  \item[Outbox:] A database table to which events are written in the same transaction as the change that caused them; a relay delivers them afterwards.
+  \item[Pairing code:] An eight-character code shown on a new Physical Master that an administrator types into the web panel to register it; single-use and valid for 15 minutes.
+  \item[Phone binding:] The link between a student account and one installation of the app on one phone.
+  \item[Plan version:] A counter of a session's window plan, increased when a pause shifts the windows.
+  \item[Policy snapshot:] The policy values copied into a session when it starts.
+  \item[Port:] An abstract interface through which a service loads and saves domain objects without knowing the database.
+  \item[Refresh token:] A long-lived random token exchanged for a new access token; replaced at each use.
+  \item[Retained message:] An MQTT message that the broker keeps and delivers to every new subscriber of its topic.
+  \item[Selection token:] A token valid for five minutes that lets a user with several memberships choose an institution after signing in.
+  \item[Session clock:] The backend job that starts and ends sessions automatically.
+  \item[Shared kernel:] Code without business rules that all backend modules may use.
+  \item[Tenant context:] The institution of the current request, taken from the access token and available to services.
+  \item[Token (broadcast):] The value derived for one window of one session and advertised over BLE.
+  \item[Window plan:] The start and end times of a session's verification windows.
+\end{description}

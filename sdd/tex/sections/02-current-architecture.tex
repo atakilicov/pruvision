@@ -1,0 +1,11 @@
+\section{Current Software Architecture}\label{sec:current}
+
+PRUVISION is a new system; it does not replace or extend an existing code base. The RAD (Section~2) surveyed how attendance is taken today in Turkey and abroad: manual sign-in sheets, instructor-displayed QR codes checked by a campus application, Bluetooth attendance in which the instructor's phone broadcasts and the students' application must stay open, and commercial classroom platforms. Those systems are closed products, so their internal architecture is not documented and cannot be reused or analysed here. Only their observable structure is relevant to this design:
+
+\begin{itemize}
+  \item \textbf{Single-moment check.} QR and instructor-phone systems record one observation per lecture. There is no notion of verification windows, so the server side needs only a session and a list of check-ins. PRUVISION adds a time dimension (windows, tolerance, pauses) that has to be represented on the server, on the device and in the radio format.
+  \item \textbf{Client--server without devices.} The surveyed systems connect phones to a server over HTTPS. None of them manages fixed classroom hardware, so there is no existing design for device provisioning, device identity, remote configuration or offline broadcasting. These parts are designed from scratch (Sections~\ref{sec:hwsw} and~\ref{sec:device-if}).
+  \item \textbf{Institution-specific deployments.} The Turkish examples are integrated into one university's student information system. PRUVISION is multi-tenant from the start, which makes tenant isolation a first-class design concern (Section~\ref{sec:security}).
+\end{itemize}
+
+The design therefore starts from the RAD's analysis model (Figures~6--12 of the RAD) rather than from an earlier architecture. Section~\ref{sec:deviations} lists where the design refines that model.

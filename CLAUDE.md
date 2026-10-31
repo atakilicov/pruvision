@@ -55,6 +55,7 @@ Proje **solo**. Dosya adlarında yalnızca 22COMP1035 kullanılır.
 
 ## SDD / API tasarımı (`sdd/`)
 
+- **SDD teslim dosyası (31 Ekim):** `sdd/SDD_22COMP1035.pdf` (39 sayfa, kopyası `teslim/`'de). LaTeX kaynağı `sdd/tex/` (RAD ile aynı biçim; şablon bulunamadığı için Bruegge & Dutoit SDD yapısı). Derleme: `cd sdd/tex && latexmk -xelatex main.tex && cp main.pdf ../SDD_22COMP1035.pdf`. Diyagramlar TikZ ve pgf-umlsd ile yazıldı, PlantUML kullanılmadı. Markdown notları (aşağıdakiler) SDD'nin ayrıntılı ekleridir. Yeni kaynaklar 31 Ekim'de doğrulandı; Android ScanFilter ve Bluetooth 0xFFFF iddiaları doğrulanamadığı için metinde yok. Kapak tarihi 31 October 2026.
 - `sdd/api-design.md`: backend mimarisi ve API tasarımı (İngilizce, SDD'ye girdi; WP4 Task 4.1–4.3, SDD teslimi 30 Ekim 2026).
 - Yaklaşım (kullanıcı onayladı, 23 Ekim 2026): NestJS **modüler monolit**. Her özellikte `controller → service → repository` katmanları var. Kuralı zengin özellikler (sessions, records/evidence, policy, devices, identity) ayrıca framework'süz bir `domain/` klasörü ve repository port'u kullanır. Service HTTP exception fırlatmaz, `DomainError` fırlatır. Modüller birbirine yalnızca `index.ts` ve outbox event'leri üzerinden erişir; `forwardRef` kullanılmaz. Brocoders boilerplate'i fork edilmedi (TypeORM/Mongo, tek tenant), yalnızca klasör düzeni örnek alındı.
 - Modüller: NFR-M2'deki 6 modül (identity, institution, scheduling, attendance, devices, reporting) + policy, import, platform, audit, notifications.
@@ -187,7 +188,7 @@ Modelleme kararları (bunları koru):
 6. ✅ 3.4.4 UI: `ui/PRUVISION_UI_22COMP1035.pdf` (33 sayfa, tıklanabilir). Physical Master ekranı dikdörtgen (E-Ink 2,13" / TFT 1,8"), yuvarlak değil
 7. ✅ `uml/RAD_22COMP1035.vpp`: 10 diyagram hazır
 8. ✅ RAD PDF: `rad/RAD_22COMP1035.pdf` (LaTeX, 48 sayfa; 3.4.4'te navigasyon haritaları + mockup figürleri). Kapak tarihi hâlâ 16 October 2026
-9. 🔄 SDD: `sdd/api-design.md` taslak 1 (22 Ekim 2026). Modül haritası, REST kataloğu, MQTT topic'leri hazır; §12'deki kararlar onay bekliyor
+9. ✅ SDD: `sdd/SDD_22COMP1035.pdf` (31 Ekim 2026, son tarih 30 Ekim'di). Ayrıntılı notlar `sdd/*.md`; `api-design.md` §12'deki kararlar hâlâ onay bekliyor
 10. ✅ Backend anlık durumu (23 Ekim 2026): `apps/api/README.md`. 84 operasyon, 50 unit + 52 e2e test. Açık işler: MQTT, notifications, reporting, import, platform.
 11. 🔄 Web paneli (`apps/web`, 25 Ekim 2026). Tasarım: `sdd/web-design.md`.
     - Hazır: W01–W10 ve P01–P03 ekranları.
