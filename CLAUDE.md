@@ -27,10 +27,12 @@ Proje **solo**. Dosya adlarında yalnızca 22COMP1035 kullanılır.
 - **Teslim:** `uml/RAD_22COMP1035.vpp` (10 diyagram). Visual Paradigm plugin'i ile GUI açmadan üretiliyor.
 - **Tek kaynak:** `uml/tools/model.py`. Diyagram değişikliğini burada yap; `.puml`/`.vpp` dosyalarını elle düzenleme. VP yerleşim koordinatları `uml/tools/vpp_spec.py` içinde.
 - `sh uml/vp-plugin/build_vpp.sh` → `.vpp`'yi yeniden üretir (VP Desktop `/Applications` altında kurulu olmalı).
+- SDD `.vpp`: `sh uml/vp-plugin/build_vpp.sh sdd/SDD_22COMP1035.vpp sdd_vpp_spec.py`. Kaynak `uml/tools/sdd_vpp_spec.py` (SDD Fig. 1–10'un aynısı; LaTeX figürüyle birlikte değiştir). Sequence yerleşimi iki spec'te ortak: `uml/tools/vpp_common.py`.
 - `python3 uml/tools/generate.py` → `uml/puml/*.puml` + XMI; `python3 uml/tools/render.py <plantuml.jar>` → `uml/preview/` + önizleme PDF'i (Graphviz gerekmez).
 - VP CLI notları:
   - `scripts/*.sh` sistem Java'sıyla çalışmaz (MaxPermSize hatası verir). Java'yı `jre.bundle` (Java 11) ile doğrudan çağır.
   - Class shape'lerinde `fitSize()` GUI'siz çalışırken boyutu 0 yapar; boyutu açıkça ver.
+  - Package shape'i class'ların üstüne çiziliyor ve onları gizliyor (çocuk shape yapınca da). Gruplama çerçevesi için spec'te `FRAME` komutu: şeffaf dolgu + `sendToBack()`.
   - `ExportDiagramImage` tek diyagram dışa aktarırken `-out` parametresini dosya yolu olarak kullanır.
 - Kullanılan VP deneme sürümü: VP'den dışa aktarılan görseller filigranlı çıkar. RAD şekilleri için PlantUML SVG'lerini kullan.
 
@@ -55,7 +57,7 @@ Proje **solo**. Dosya adlarında yalnızca 22COMP1035 kullanılır.
 
 ## SDD / API tasarımı (`sdd/`)
 
-- **SDD teslim dosyası (31 Ekim):** `sdd/SDD_22COMP1035.pdf` (39 sayfa, kopyası `teslim/`'de). LaTeX kaynağı `sdd/tex/` (RAD ile aynı biçim; şablon bulunamadığı için Bruegge & Dutoit SDD yapısı). Derleme: `cd sdd/tex && latexmk -xelatex main.tex && cp main.pdf ../SDD_22COMP1035.pdf`. Diyagramlar TikZ ve pgf-umlsd ile yazıldı, PlantUML kullanılmadı. Markdown notları (aşağıdakiler) SDD'nin ayrıntılı ekleridir. Yeni kaynaklar 31 Ekim'de doğrulandı; Android ScanFilter ve Bluetooth 0xFFFF iddiaları doğrulanamadığı için metinde yok. Kapak tarihi 31 October 2026.
+- **SDD teslim dosyası (31 Ekim):** `sdd/SDD_22COMP1035.pdf` (39 sayfa, kopyası `teslim/`'de). LaTeX kaynağı `sdd/tex/` (RAD ile aynı biçim; şablon bulunamadığı için Bruegge & Dutoit SDD yapısı). Derleme: `cd sdd/tex && latexmk -xelatex main.tex && cp main.pdf ../SDD_22COMP1035.pdf`. Diyagramlar TikZ ve pgf-umlsd ile yazıldı, PlantUML kullanılmadı. Markdown notları (aşağıdakiler) SDD'nin ayrıntılı ekleridir. Yeni kaynaklar 31 Ekim'de doğrulandı; Android ScanFilter ve Bluetooth 0xFFFF iddiaları doğrulanamadığı için metinde yok. Kapak tarihi 31 October 2026. UML projesi `sdd/SDD_22COMP1035.vpp` (1 Kasım, 10 diyagram; kapakta ve 1.4'te anılıyor, kopyası `teslim/`'de).
 - `sdd/api-design.md`: backend mimarisi ve API tasarımı (İngilizce, SDD'ye girdi; WP4 Task 4.1–4.3, SDD teslimi 30 Ekim 2026).
 - Yaklaşım (kullanıcı onayladı, 23 Ekim 2026): NestJS **modüler monolit**. Her özellikte `controller → service → repository` katmanları var. Kuralı zengin özellikler (sessions, records/evidence, policy, devices, identity) ayrıca framework'süz bir `domain/` klasörü ve repository port'u kullanır. Service HTTP exception fırlatmaz, `DomainError` fırlatır. Modüller birbirine yalnızca `index.ts` ve outbox event'leri üzerinden erişir; `forwardRef` kullanılmaz. Brocoders boilerplate'i fork edilmedi (TypeORM/Mongo, tek tenant), yalnızca klasör düzeni örnek alındı.
 - Modüller: NFR-M2'deki 6 modül (identity, institution, scheduling, attendance, devices, reporting) + policy, import, platform, audit, notifications.

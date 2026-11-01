@@ -1,14 +1,18 @@
 #!/bin/sh
-# Build RAD_22COMP1035.vpp headlessly with Visual Paradigm's plugin runner.
+# Build a .vpp headlessly with Visual Paradigm's plugin runner.
 #   1. compile the builder plugin and install it into VP's plugin folder
 #   2. create an empty project (ImportXMI of an empty model)
-#   3. write the spec from uml/tools/model.py and run the plugin on it
-# Usage: sh uml/vp-plugin/build_vpp.sh [OUTPUT.vpp]
+#   3. write the spec with a uml/tools spec script and run the plugin on it
+# Usage: sh uml/vp-plugin/build_vpp.sh [OUTPUT.vpp] [SPEC_SCRIPT]
+#   RAD (default): sh uml/vp-plugin/build_vpp.sh
+#   SDD:           sh uml/vp-plugin/build_vpp.sh sdd/SDD_22COMP1035.vpp sdd_vpp_spec.py
 set -e
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 UML="$(dirname "$HERE")"
 OUT="${1:-$UML/RAD_22COMP1035.vpp}"
+SPEC_SCRIPT="${2:-vpp_spec.py}"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 VP="/Applications/Visual Paradigm.app/Contents/Resources"
 JAVA="$VP/jre.bundle/Contents/Home/bin/java"
 PLUGIN_ID="pruvision.vpbuilder"
@@ -27,7 +31,7 @@ cat > "$WORK/empty.xmi" <<'EOF'
   <uml:Model xmi:id="_empty" name="PRUVISION"/>
 </xmi:XMI>
 EOF
-python3 "$UML/tools/vpp_spec.py" "$WORK/spec.tsv"
+python3 "$UML/tools/$SPEC_SCRIPT" "$WORK/spec.tsv"
 
 cd "$VP/app/bin"
 CP=".:../lib/vpplatform.jar:../lib/jniwrap.jar:../lib/winpack.jar:../ormlib/orm.jar:../ormlib/orm-core.jar:$(ls ../lib/lib*.jar | tr '\n' ':')"

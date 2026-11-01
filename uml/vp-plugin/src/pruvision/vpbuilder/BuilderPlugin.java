@@ -28,6 +28,7 @@ import com.vp.plugin.model.IAssociation;
 import com.vp.plugin.model.IAssociationEnd;
 import com.vp.plugin.model.IAttribute;
 import com.vp.plugin.model.IClass;
+import com.vp.plugin.model.IDependency;
 import com.vp.plugin.model.ICombinedFragment;
 import com.vp.plugin.model.IEnumerationLiteral;
 import com.vp.plugin.model.IFinalState2;
@@ -43,6 +44,7 @@ import com.vp.plugin.model.IModelElement;
 import com.vp.plugin.model.INOTE;
 import com.vp.plugin.model.IOperation;
 import com.vp.plugin.model.IPackage;
+import com.vp.plugin.model.IRealization;
 import com.vp.plugin.model.IParameter;
 import com.vp.plugin.model.IState2;
 import com.vp.plugin.model.ISystem;
@@ -237,7 +239,67 @@ public class BuilderPlugin implements VPPlugin, VPPluginCommandLineSupport {
 			if (!c[5].isEmpty()) {
 				((IAssociationEnd) a.getToEnd()).setMultiplicity(c[5]);
 			}
+			if (c.length > 7 && !c[7].isEmpty()) {
+				a.addStereotype(c[7]);
+			}
 			models.put(c[1], a);
+			break;
+		}
+		case "ELEM": {
+			// ELEM id kind name parent stereotype
+			IModelElement e;
+			switch (c[2]) {
+			case "component":
+				e = f.createComponent();
+				break;
+			case "node":
+				e = f.createNode();
+				break;
+			case "artifact":
+				e = f.createArtifact();
+				break;
+			case "interface":
+				e = f.createInterface();
+				break;
+			case "package":
+				e = f.createPackage();
+				break;
+			case "class":
+				e = f.createClass();
+				break;
+			default:
+				throw new IllegalArgumentException("unknown element kind " + c[2]);
+			}
+			e.setName(c[3]);
+			if (!c[4].isEmpty()) {
+				models.get(c[4]).addChild(e);
+			}
+			if (!c[5].isEmpty()) {
+				e.addStereotype(c[5]);
+			}
+			models.put(c[1], e);
+			break;
+		}
+		case "DEP": {
+			// DEP id from to name stereotype
+			IDependency d = f.createDependency();
+			d.setFrom(models.get(c[2]));
+			d.setTo(models.get(c[3]));
+			if (!c[4].isEmpty()) {
+				d.setName(c[4]);
+			}
+			if (!c[5].isEmpty()) {
+				d.addStereotype(c[5]);
+			}
+			models.put(c[1], d);
+			break;
+		}
+		case "REAL": {
+			// REAL id from(implementation) to(abstraction)
+			IRealization r = f.createRealization();
+			r.setFrom(models.get(c[3]));
+			r.setTo(models.get(c[2]));
+			models.put(c[1], r);
 			break;
 		}
 		case "SHAPE": {
@@ -442,6 +504,13 @@ public class BuilderPlugin implements VPPlugin, VPPluginCommandLineSupport {
 					shapes.get(c[1] + "|" + c[3]), shapes.get(c[1] + "|" + c[4]), points(c[6]));
 			conn.setRequestResetCaption(true);
 			shapes.put(c[1] + "|" + c[2], conn);
+			break;
+		}
+		case "FRAME": {
+			// FRAME diagram model: a see-through grouping shape behind the others
+			IShapeUIModel s = (IShapeUIModel) shapes.get(c[1] + "|" + c[2]);
+			s.getFillColor().setTransparency(100, true);
+			s.sendToBack();
 			break;
 		}
 		case "LAYOUT": {
