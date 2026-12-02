@@ -7,7 +7,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const PASSWORD = 'Pruvision2026';
 export const ADMIN = 'ayse@demo.edu.tr';
-export const API = 'http://localhost:3100/api/v1';
+export const API = `http://localhost:${process.env.E2E_API_PORT ?? 3100}/api/v1`;
 
 export async function signIn(page: Page, email = ADMIN, password = PASSWORD) {
   await page.goto('/sign-in');

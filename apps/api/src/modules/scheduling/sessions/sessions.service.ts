@@ -12,9 +12,11 @@ import { Clock } from '../../../shared/time/clock.js';
 import { formatDateOnly } from '../../../shared/time/date-only.js';
 import { formatTimeOfDay } from '../../../shared/time/time-of-day.js';
 import { AuditLog } from '../../audit/index.js';
+import { MemberDirectory } from '../../identity/index.js';
 import { InstitutionDirectory } from '../../institution/index.js';
 import { PolicyCatalog } from '../../policy/index.js';
 import { CoursesService } from '../courses/courses.service.js';
+import { EnrollmentsRepository } from '../enrollments/enrollments.repository.js';
 import { SESSIONS_GENERATED, type SessionsGeneratedEvent } from '../events.js';
 import { RoomsRepository } from '../rooms/rooms.repository.js';
 import { TermsService } from '../terms/terms.service.js';
@@ -49,6 +51,14 @@ export interface SessionPlan {
   }[];
 }
 
+/** A session with who teaches it and how many attend, as the API returns it. */
+export interface SessionDetails {
+  session: SessionView;
+  /** Null when the instructor is not (or no longer) a member. */
+  instructorName: string | null;
+  enrolledCount: number;
+}
+
 export interface GenerationResult {
   termId: string;
   dryRun: boolean;
@@ -69,6 +79,8 @@ export class SessionsService {
     private readonly terms: TermsService,
     private readonly timetable: TimetableRepository,
     private readonly rooms: RoomsRepository,
+    private readonly enrollments: EnrollmentsRepository,
+    private readonly members: MemberDirectory,
     private readonly institutions: InstitutionDirectory,
     private readonly catalog: PolicyCatalog,
     private readonly audit: AuditLog,
@@ -80,36 +92,40 @@ export class SessionsService {
   ) {}
 
   /** Admins see every session; instructors those of their courses. */
-  list(filter: SessionRangeFilter): Promise<SessionView[]> {
+  async list(filter: SessionRangeFilter): Promise<SessionDetails[]> {
     assertRange(filter);
     const audience = this.isAdmin()
       ? undefined
       : { instructorUserId: this.tenant.user.userId };
-    return this.queries.findInRange(
-      this.tenant.institutionId,
-      filter,
-      audience,
+    return this.details(
+      await this.queries.findInRange(
+        this.tenant.institutionId,
+        filter,
+        audience,
+      ),
     );
   }
 
   /** UC-02: the caller's own sessions as instructor and/or enrolled student. */
-  mySchedule(range: SessionRangeFilter): Promise<SessionView[]> {
+  async mySchedule(range: SessionRangeFilter): Promise<SessionDetails[]> {
     assertRange(range);
-    return this.queries.findInRange(
-      this.tenant.institutionId,
-      range,
-      this.audienceOfCaller(),
+    return this.details(
+      await this.queries.findInRange(
+        this.tenant.institutionId,
+        range,
+        this.audienceOfCaller(),
+      ),
     );
   }
 
-  async get(id: string): Promise<SessionView> {
+  async get(id: string): Promise<SessionDetails> {
     const view = await this.queries.findById(this.tenant.institutionId, id);
     const visible =
       view &&
       (this.isAdmin() ||
         (await this.queries.isInAudience(id, this.audienceOfCaller())));
     if (!view || !visible) throw sessionNotFound(id);
-    return view;
+    return this.detail(view);
   }
 
   /** Creates the term's sessions from the timetable; safe to run again. */
@@ -280,7 +296,7 @@ export class SessionsService {
     id: string,
     masterType?: MasterType,
     expectedVersion?: number,
-  ): Promise<SessionView> {
+  ): Promise<SessionDetails> {
     return this.command(
       id,
       'SESSION_STARTED',
@@ -299,19 +315,19 @@ export class SessionsService {
     );
   }
 
-  pause(id: string, expectedVersion?: number): Promise<SessionView> {
+  pause(id: string, expectedVersion?: number): Promise<SessionDetails> {
     return this.command(id, 'SESSION_PAUSED', expectedVersion, (s) =>
       s.pause(this.clock.now()),
     );
   }
 
-  resume(id: string, expectedVersion?: number): Promise<SessionView> {
+  resume(id: string, expectedVersion?: number): Promise<SessionDetails> {
     return this.command(id, 'SESSION_RESUMED', expectedVersion, (s) =>
       s.resume(this.clock.now()),
     );
   }
 
-  end(id: string, expectedVersion?: number): Promise<SessionView> {
+  end(id: string, expectedVersion?: number): Promise<SessionDetails> {
     return this.command(id, 'SESSION_ENDED', expectedVersion, (s) =>
       s.end(this.clock.now()),
     );
@@ -321,7 +337,7 @@ export class SessionsService {
     id: string,
     reason: string,
     expectedVersion?: number,
-  ): Promise<SessionView> {
+  ): Promise<SessionDetails> {
     return this.command(
       id,
       'SESSION_CANCELLED',
@@ -339,14 +355,20 @@ export class SessionsService {
       additionalEvidenceEnabled?: boolean;
     },
     expectedVersion?: number,
-  ): Promise<SessionView> {
+  ): Promise<SessionDetails> {
     return this.command(
       id,
       'SESSION_UPDATED',
       expectedVersion,
       async (session) => {
-        if (change.roomId) await this.assertRoomFree(session, change.roomId);
-        if (change.roomId || change.masterType) session.changePlan(change);
+        if (change.roomId && change.roomId !== session.roomId)
+          await this.assertRoomFree(session, change.roomId);
+        if (change.roomId || change.masterType)
+          session.changePlan({
+            roomId: change.roomId,
+            masterType: change.masterType,
+            operatorUserId: this.tenant.user.userId,
+          });
         if (change.additionalEvidenceEnabled !== undefined) {
           const current = session.policy
             ? null
@@ -433,7 +455,7 @@ export class SessionsService {
     expectedVersion: number | undefined,
     change: (session: AttendanceSession) => void | Promise<void>,
     data?: Record<string, unknown>,
-  ): Promise<SessionView> {
+  ): Promise<SessionDetails> {
     const institutionId = this.tenant.institutionId;
     await this.lifecycle.apply({
       institutionId,
@@ -447,7 +469,28 @@ export class SessionsService {
       change,
       data,
     });
-    return (await this.queries.findById(institutionId, id))!;
+    return this.detail((await this.queries.findById(institutionId, id))!);
+  }
+
+  private async detail(view: SessionView): Promise<SessionDetails> {
+    return (await this.details([view]))[0];
+  }
+
+  /** One member lookup and one enrolment count for the whole list. */
+  private async details(views: SessionView[]): Promise<SessionDetails[]> {
+    const [instructors, enrolled] = await Promise.all([
+      this.members.findMembers(
+        this.tenant.institutionId,
+        views.map((v) => v.instructorUserId),
+      ),
+      this.enrollments.enrolledCounts(views.map((v) => v.courseId)),
+    ]);
+    return views.map((session) => ({
+      session,
+      instructorName:
+        instructors.get(session.instructorUserId)?.fullName ?? null,
+      enrolledCount: enrolled.get(session.courseId) ?? 0,
+    }));
   }
 
   /** QR code for the instructor's screen during the current window (UC-04). */
@@ -498,10 +541,14 @@ export class SessionsService {
         roomId,
       });
     }
+    // A running session needs the room only for what is left of it.
+    const now = this.clock.now();
+    const from =
+      session.isRunning && now > session.startsAt ? now : session.startsAt;
     const conflicts = await this.queries.roomConflicts(
       institutionId,
       roomId,
-      session.startsAt,
+      from,
       session.endsAt,
       session.id,
     );

@@ -16,6 +16,8 @@ export type AdvertisingPayload = {
   localName?: string;
   /** Android only: iOS rejects it with `ERR_SERVICE_DATA_UNSUPPORTED`. */
   serviceData?: ServiceData[];
+  /** Android only, like service data. `data` is hex without the company ID. */
+  manufacturerData?: { companyId: number; data: string };
   /** Android only: the scan response. */
   scanResponse?: {
     serviceUuids?: string[];

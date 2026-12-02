@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { AutoRefresh } from '@/components/ui/auto-refresh';
 import {
+  Actions,
   ButtonLink,
   Card,
   EmptyState,
@@ -45,16 +46,19 @@ export default async function DevicesPage() {
         title="Physical Masters"
         subtitle={devices.length === 1 ? '1 device' : `${devices.length} devices`}
         actions={
-          <ButtonLink href="/devices/new" icon="plus" variant="primary">
-            Register device
-          </ButtonLink>
+          <Actions>
+            <ButtonLink href="/devices/usb">Set up over USB</ButtonLink>
+            <ButtonLink href="/devices/new" icon="plus" variant="primary">
+              Register device
+            </ButtonLink>
+          </Actions>
         }
       />
       {devices.length === 0 ? (
         <Card>
           <EmptyState title="No Physical Masters yet">
-            Mount a device in a classroom and power it on, then choose Register device: a short guide walks you
-            through pairing it with a room.
+            Mount a device in a classroom and power it on, then choose Register device: a short guide walks
+            you through pairing it with a room.
           </EmptyState>
         </Card>
       ) : (

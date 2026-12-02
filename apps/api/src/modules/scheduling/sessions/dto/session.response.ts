@@ -1,5 +1,8 @@
-import type { SessionView } from '../infrastructure/session.queries.js';
-import type { GenerationResult, SessionPlan } from '../sessions.service.js';
+import type {
+  GenerationResult,
+  SessionDetails,
+  SessionPlan,
+} from '../sessions.service.js';
 
 export class SessionWindowResponse {
   /** 1-based (W1 … Wn). */
@@ -23,6 +26,10 @@ export class SessionResponse {
   roomId: string;
   roomName: string;
   instructorUserId: string;
+  /** Full name of the session's instructor; null when unknown. */
+  instructorName: string | null;
+  /** Students enrolled in the course. */
+  enrolledCount: number;
   startsAt: Date;
   endsAt: Date;
   state: 'SCHEDULED' | 'ACTIVE' | 'PAUSED' | 'ENDED' | 'CANCELLED';
@@ -43,7 +50,11 @@ export class SessionResponse {
   cancelledAt: Date | null;
   cancelReason: string | null;
 
-  static from(view: SessionView): SessionResponse {
+  static from({
+    session: view,
+    instructorName,
+    enrolledCount,
+  }: SessionDetails): SessionResponse {
     return {
       id: view.id,
       courseId: view.courseId,
@@ -52,6 +63,8 @@ export class SessionResponse {
       roomId: view.roomId,
       roomName: view.room.name,
       instructorUserId: view.instructorUserId,
+      instructorName,
+      enrolledCount,
       startsAt: view.startsAt,
       endsAt: view.endsAt,
       state: view.state,

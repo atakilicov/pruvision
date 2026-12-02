@@ -7,15 +7,21 @@
  * the Mobile Master gets its tokens from `GET /sessions/{id}/plan`. The API
  * takes the token as lower-case hex, all 16 bytes or the first 8.
  *
- * Two carriers are under test:
- * - a rotating 128-bit service UUID whose text form is the token hex as
- *   8-4-4-4-12 (on air the bytes are reversed, as BLE sends UUIDs little-endian);
- * - service data under the fixed PRUVISION service UUID, carrying the first
- *   8 token bytes (a legacy advertisement has no room for 16).
+ * Carriers (firmware/main/beacon.h):
+ * - manufacturer data with company 0xFFFF in the advertising packet: the
+ *   first 8 token bytes, next to the fixed PRUVISION UUID. This is what a
+ *   passive scan receives (iOS in the background or with the screen off).
+ * - a 128-bit service UUID in the scan response whose text form is the token
+ *   hex as 8-4-4-4-12 (on air the bytes are reversed, as BLE sends UUIDs
+ *   little-endian): all 16 bytes, for active scans.
+ * - service data under the fixed UUID with 8 bytes: the first test firmware
+ *   (24 Oct 2026), still read.
  */
 
 export const PRUVISION_SERVICE_UUID = '0aee33cd-f46f-4fab-9f40-77fd713135c2';
 export const PRUVISION_LOCAL_NAME = 'PV';
+/** Bluetooth SIG company identifier reserved for internal use and testing, as ble-manager keys it. */
+export const PRUVISION_COMPANY_ID = 'ffff';
 export const TOKEN_BYTES = 16;
 export const TOKEN_PREFIX_BYTES = 8;
 
@@ -69,10 +75,11 @@ export type AdvertisementFields = {
   localName?: string;
   serviceUUIDs?: string[];
   serviceData?: Record<string, { bytes: number[] }>;
+  manufacturerData?: Record<string, { bytes: number[] }>;
 };
 
 export type TokenSighting = {
-  carrier: 'uuid' | 'serviceData';
+  carrier: 'uuid' | 'serviceData' | 'manufacturerData';
   /** Lower-case hex, 16 bytes from a UUID, 8 or 16 from service data. */
   token: string;
 };
@@ -111,6 +118,11 @@ export function readAdvertisement(adv: AdvertisementFields): ReadAdvertisement {
       if (bytes.length === TOKEN_PREFIX_BYTES || bytes.length === TOKEN_BYTES) {
         sightings.push({ carrier: 'serviceData', token: bytesToHex(bytes) });
       }
+    }
+    // 0xFFFF is anyone's test ID, so it counts only next to the fixed UUID or the name.
+    const maker = Object.entries(adv.manufacturerData ?? {}).find(([id]) => id.toLowerCase() === PRUVISION_COMPANY_ID)?.[1];
+    if (maker && (maker.bytes.length === TOKEN_PREFIX_BYTES || maker.bytes.length === TOKEN_BYTES)) {
+      sightings.push({ carrier: 'manufacturerData', token: bytesToHex(maker.bytes) });
     }
   }
   return { isPruvision, listsServiceUuid, sightings };

@@ -61,6 +61,7 @@ static int live_present;
 static int live_enrolled = -1;
 
 static state_t state = STATE_CONNECTING;
+static volatile bool running;
 static uint32_t time_seq;
 
 // ---------------------------------------------------------------- messages
@@ -410,6 +411,7 @@ static void show(const view_t *v, const schedule_t *s, const scene_t *scene)
 void master_run(const identity_t *identity)
 {
     lock = xSemaphoreCreateMutex();
+    running = true;
     const link_handlers_t handlers = {
         .on_connected = on_connected,
         .on_disconnected = on_disconnected,
@@ -531,6 +533,11 @@ void master_run(const identity_t *identity)
         }
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
+}
+
+const char *master_state(void)
+{
+    return running ? STATE_NAMES[state] : NULL;
 }
 
 bool master_window_open(void)

@@ -16,6 +16,7 @@ import { Roles } from '../../../shared/auth/decorators.js';
 import { InstitutionRole } from '../../../shared/auth/roles.js';
 import { ClaimDeviceDto } from '../provisioning/dto/provisioning.dto.js';
 import { ProvisioningService } from '../provisioning/provisioning.service.js';
+import { DeviceServerAddress } from '../provisioning/server-address.js';
 import { AlertsService } from './alerts.service.js';
 import {
   ListAlertsQuery,
@@ -27,6 +28,7 @@ import {
   DeviceAlertResponse,
   DeviceCommandResponse,
   DeviceResponse,
+  DeviceServerResponse,
 } from './dto/device.response.js';
 import { DevicesService } from './devices.service.js';
 
@@ -40,6 +42,7 @@ export class DevicesController {
     private readonly devices: DevicesService,
     private readonly provisioning: ProvisioningService,
     private readonly alerts: AlertsService,
+    private readonly server: DeviceServerAddress,
   ) {}
 
   @Get('devices')
@@ -53,6 +56,16 @@ export class DevicesController {
     return DeviceResponse.from(
       await this.devices.get(await this.provisioning.claim(dto)),
     );
+  }
+
+  /** Setup over USB: the server addresses the panel writes to a device. */
+  @Get('devices/server-address')
+  serverAddress(): DeviceServerResponse {
+    return {
+      apiUrl: this.server.apiUrl(),
+      mqttHost: this.server.mqttHost(),
+      mqttPort: this.server.mqttPort(),
+    };
   }
 
   @Get('devices/:id')

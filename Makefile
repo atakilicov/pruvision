@@ -1,7 +1,8 @@
 # PRUVISION development commands. `make` alone lists them.
 #
-# Database: Docker Compose when Docker is running, otherwise a local Homebrew
-# PostgreSQL 15 in .local/pgdata (port 54329). Force one with DB_MODE=docker|local.
+# Database: the local Homebrew PostgreSQL 15 in .local/pgdata (port 54329) once it exists,
+# since the dev data lives there; otherwise Docker Compose when Docker is running.
+# Force one with DB_MODE=docker|local.
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -11,7 +12,7 @@ API     := $(ROOT)/apps/api
 WEB     := $(ROOT)/apps/web
 FW      := $(ROOT)/firmware
 
-DB_MODE ?= $(shell docker info >/dev/null 2>&1 && echo docker || echo local)
+DB_MODE ?= $(shell test -d $(ROOT)/.local/pgdata && echo local || { docker info >/dev/null 2>&1 && echo docker || echo local; })
 
 ifeq ($(DB_MODE),docker)
   PG_PORT := 5432
@@ -32,7 +33,10 @@ DATABASES := pruvision pruvision_test pruvision_e2e_web
 
 PSQL := PGPASSWORD=pruvision $(PG_BIN)/psql -h localhost -p $(PG_PORT) -U pruvision
 
-# Firmware (ESP-IDF v6.1, Physical Master). PORT=/dev/cu.usbmodem… for flashing.
+# Firmware (ESP-IDF v6.1, Physical Master). The port is found from the ESP32-S3's own USB
+# serial unit, so a phone on another usbmodem port is not picked; PORT=/dev/cu.… overrides it.
+ESP_PORT := $(shell ioreg -r -c IOUSBHostDevice -l -w0 2>/dev/null | awk '/"USB Product Name" = /{n=$$0} /IOCalloutDevice/ && n ~ /JTAG\/serial debug unit/ {match($$0, /\/dev\/cu\.[^"]*/); print substr($$0, RSTART, RLENGTH); exit}')
+PORT ?= $(ESP_PORT)
 IDF_ACTIVATE ?= $(HOME)/.espressif/tools/activate_idf_v6.1.sh
 # The activation script exits non-zero and defines idf.py as an alias, which a
 # non-interactive shell does not expand: ignore its status and call idf.py directly.
@@ -63,7 +67,7 @@ env: ## Create apps/api/.env and apps/web/.env.local if missing, with a dev devi
 ## Running
 
 .PHONY: up
-up: db-up ## Database, then API (:3000) and web panel (:3001) together; Ctrl-C stops both
+up: db-up mqtt-auto ## Database, MQTT broker, then API (:3000) and web panel (:3001); Ctrl-C stops the two
 	@trap 'kill 0' INT TERM; \
 	  (cd $(API) && DATABASE_URL="$(DB_DEV)" pnpm start:dev) & \
 	  (cd $(WEB) && pnpm dev) & \
@@ -78,7 +82,24 @@ web: ## Web panel only (:3001); needs the API
 	cd $(WEB) && pnpm dev
 
 .PHONY: down
-down: db-down ## Stop the database (and the Docker services)
+down: ## Stop everything: API, web panel, database, Docker services (nothing is deleted)
+	@pkill -f "$(ROOT)/apps/(api|web)/" && echo "API / panel stopped" || echo "API / panel: not running"
+	@for pid in $$(lsof -t -iTCP:3001 -sTCP:LISTEN 2>/dev/null); do \
+	  ps -o command= -p $$pid | grep -q '^next-server' && kill $$pid && echo "panel server stopped"; \
+	done; true
+	@$(MAKE) -s db-down DB_MODE=local
+	@if docker info >/dev/null 2>&1; then docker compose stop; else echo "Docker: not running"; fi
+
+.PHONY: status
+status: ## What is running: API, panel, databases, broker, Physical Master on USB
+	@echo "database mode: $(DB_MODE)"
+	@for svc in "API:3000" "Panel:3001" "PostgreSQL (local):54329" "PostgreSQL (Docker):5432" "Redis:6379" "MQTT broker:8883"; do \
+	  name="$${svc%:*}"; port="$${svc##*:}"; \
+	  if lsof -nP -iTCP:$$port -sTCP:LISTEN >/dev/null 2>&1; then printf "  \033[32m●\033[0m %-22s :%s\n" "$$name" $$port; \
+	  else printf "  \033[2m○ %-22s :%s\033[0m\n" "$$name" $$port; fi; \
+	done
+	@if [ -n "$(ESP_PORT)" ]; then printf "  \033[32m●\033[0m %-22s %s\n" "Physical Master (USB)" "$(ESP_PORT)"; \
+	  else printf "  \033[2m○ %-22s not connected\033[0m\n" "Physical Master (USB)"; fi
 
 ## Database
 
@@ -106,7 +127,7 @@ endif
 .PHONY: db-down
 db-down: ## Stop PostgreSQL
 ifeq ($(DB_MODE),docker)
-	docker compose down
+	docker compose stop postgres redis
 else
 	@if [ -d $(PG_DATA) ] && $(PG_BIN)/pg_ctl -D $(PG_DATA) status >/dev/null 2>&1; then \
 	  $(PG_BIN)/pg_ctl -D $(PG_DATA) -m fast stop; \
@@ -148,12 +169,30 @@ psql: ## Open psql on the dev database
 ## MQTT broker (Physical Masters)
 
 .PHONY: certs
-certs: env ## Broker TLS certificates from the dev device CA: make certs HOSTS=192.168.1.20
+certs: env ## Broker TLS certificates from the dev device CA for localhost and the LAN address (more: HOSTS=…)
 	cd $(API) && pnpm -s tsx scripts/create-dev-broker-certs.ts $(HOSTS)
 
 .PHONY: mqtt-up
 mqtt-up: ## Start Mosquitto (Docker); set MQTT_URL=mqtt://localhost:1883 in apps/api/.env
 	docker compose up -d mosquitto
+
+# Part of `make up`: the broker runs in Docker. Without it the API still starts, but the
+# Physical Masters cannot connect.
+# The broker certificate must name the Mac's LAN address, which changes with the network:
+# a missing address is added (broker-cert) and the running broker restarted to load it.
+.PHONY: mqtt-auto
+mqtt-auto:
+	@if ! grep -qE '^MQTT_URL=.+' $(API)/.env 2>/dev/null; then echo "MQTT broker: off (MQTT_URL is empty in apps/api/.env)"; \
+	elif docker info >/dev/null 2>&1; then \
+	  before=$$(shasum infra/mosquitto/certs/server.pem 2>/dev/null); \
+	  $(MAKE) -s broker-cert; \
+	  docker compose up -d mosquitto; \
+	  if [ "$$before" != "$$(shasum infra/mosquitto/certs/server.pem 2>/dev/null)" ]; then docker compose restart mosquitto; fi; \
+	else echo "MQTT broker: Docker is not running, so the Physical Masters cannot connect (start Docker Desktop)"; fi
+
+.PHONY: broker-cert
+broker-cert: ## Add the Mac's current LAN address to the broker certificate if it is missing
+	@cd $(API) && pnpm -s tsx scripts/create-dev-broker-certs.ts --if-needed
 
 .PHONY: mqtt-logs
 mqtt-logs: ## Follow the Mosquitto log
@@ -212,17 +251,18 @@ fw-build: ## Build the Physical Master firmware
 	$(IDF) build
 
 .PHONY: fw-flash
-fw-flash: fw-port ## Flash and open the monitor: make fw-flash PORT=/dev/cu.usbmodem101
-	$(IDF) $(if $(PORT),-p $(PORT)) flash monitor
+fw-flash: fw-port ## Flash and open the monitor (Ctrl+] closes it); finds the port itself
+	$(IDF) -p $(PORT) flash monitor
 
 .PHONY: fw-monitor
-fw-monitor: fw-port ## Serial monitor: make fw-monitor PORT=/dev/cu.usbmodem101
-	$(IDF) $(if $(PORT),-p $(PORT)) monitor
+fw-monitor: fw-port ## Serial monitor (Ctrl+] closes it); finds the port itself
+	$(IDF) -p $(PORT) monitor
 
 # Only one program may hold the port: a monitor left open makes esptool fail with
 # "device reports readiness to read but returned no data".
 .PHONY: fw-port
 fw-port:
+	@if [ -z "$(PORT)" ]; then echo "No Physical Master on USB (check the USB-C cable), or pass PORT=/dev/cu.…"; exit 1; fi
 	@if [ -n "$(PORT)" ]; then \
 	  test -e "$(PORT)" || { echo "$(PORT) not found. Connected ports:"; ls /dev/cu.usbmodem* 2>/dev/null || echo "  none (check the USB-C cable)"; exit 1; }; \
 	  if holders=$$(lsof -t "$(PORT)" 2>/dev/null) && [ -n "$$holders" ]; then \

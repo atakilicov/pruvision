@@ -65,7 +65,11 @@ export class SessionsController {
     return SessionResponse.from(await this.sessions.get(id));
   }
 
-  /** UC-07: room and mode before the start (ROOM_CONFLICT), additional evidence until the end. */
+  /**
+   * UC-07: room, mode and additional evidence until the end (ROOM_CONFLICT).
+   * During the lecture: move rooms, or switch to the Mobile Master when the
+   * classroom device fails; the caller becomes the operator.
+   */
   @Patch('sessions/:id')
   @Roles(INSTITUTION_ADMIN, INSTRUCTOR)
   @ApiHeader(IF_MATCH)

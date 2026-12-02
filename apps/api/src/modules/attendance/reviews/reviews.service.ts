@@ -11,7 +11,9 @@ import { TenantContext } from '../../../shared/tenancy/tenant-context.js';
 import { AuditLog } from '../../audit/index.js';
 import { SchedulingFacade } from '../../scheduling/index.js';
 import {
+  type AttendanceStatus,
   type ReviewDecision,
+  statusAfterMark,
   statusAfterReview,
 } from '../domain/evaluation.js';
 import {
@@ -50,12 +52,44 @@ export class ReviewsService {
     return toCursorPage(rows, filter.limit);
   }
 
-  @Transactional()
-  async decide(
+  decide(
     recordId: string,
     decision: ReviewDecision,
     reason: string,
     expectedVersion?: number,
+  ): Promise<void> {
+    return this.apply(recordId, decision, reason, expectedVersion, {
+      rule: statusAfterReview,
+      action: 'ATTENDANCE_REVIEWED',
+    });
+  }
+
+  /** Present or absent by hand, whatever the record's status (I09). */
+  mark(
+    recordId: string,
+    decision: ReviewDecision,
+    reason: string,
+    expectedVersion?: number,
+  ): Promise<void> {
+    return this.apply(recordId, decision, reason, expectedVersion, {
+      rule: statusAfterMark,
+      action: 'ATTENDANCE_MARKED',
+    });
+  }
+
+  @Transactional()
+  private async apply(
+    recordId: string,
+    decision: ReviewDecision,
+    reason: string,
+    expectedVersion: number | undefined,
+    how: {
+      rule: (
+        current: AttendanceStatus,
+        decision: ReviewDecision,
+      ) => AttendanceStatus;
+      action: string;
+    },
   ): Promise<void> {
     const institutionId = this.tenant.institutionId;
     const record = await this.records.findWithWindows(institutionId, recordId);
@@ -74,7 +108,7 @@ export class ReviewsService {
         { expectedVersion, currentVersion: record.version },
       );
     }
-    const status = statusAfterReview(record.status, decision);
+    const status = how.rule(record.status, decision);
     if (!(await this.records.updateStatus(record, { status }))) {
       throw DomainError.conflict(
         'RECORD_CHANGED',
@@ -92,7 +126,7 @@ export class ReviewsService {
     await this.audit.record({
       institutionId,
       actor: { type: 'USER', userId: reviewerUserId },
-      action: 'ATTENDANCE_REVIEWED',
+      action: how.action,
       entityType: 'AttendanceRecord',
       entityId: recordId,
       data: { decision, reason, from: record.status, to: status },

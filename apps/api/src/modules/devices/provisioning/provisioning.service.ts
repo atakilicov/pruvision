@@ -1,7 +1,5 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Environment } from '../../../config/environment.js';
 import { DomainError } from '../../../shared/errors/domain-error.js';
 import { TenantContext } from '../../../shared/tenancy/tenant-context.js';
 import { Clock } from '../../../shared/time/clock.js';
@@ -19,6 +17,7 @@ import {
 import { DevicesRepository } from '../repositories/devices.repository.js';
 import { EnrolmentsRepository } from '../repositories/enrolments.repository.js';
 import { DeviceScheduleService } from '../schedule/device-schedule.service.js';
+import { DeviceServerAddress } from './server-address.js';
 
 export interface EnrolmentInput {
   serialNumber: string;
@@ -61,7 +60,7 @@ export class ProvisioningService {
     private readonly audit: AuditLog,
     private readonly tenant: TenantContext,
     private readonly clock: Clock,
-    private readonly config: ConfigService<Environment, true>,
+    private readonly server: DeviceServerAddress,
   ) {}
 
   /** Called by the device in Provisioning. */
@@ -151,8 +150,8 @@ export class ProvisioningService {
       certificatePem: certificate.pem,
       caCertificatePem: this.authority.certificatePem,
       mqtt: {
-        host: this.config.get('MQTT_PUBLIC_HOST', { infer: true }),
-        port: this.config.get('MQTT_PUBLIC_PORT', { infer: true }),
+        host: this.server.mqttHost(),
+        port: this.server.mqttPort(),
         topicRoot: `pv/v1/d/${enrolment.deviceId}`,
       },
     };

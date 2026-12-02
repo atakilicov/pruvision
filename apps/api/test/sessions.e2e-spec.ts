@@ -34,6 +34,7 @@ describe('Timetable and sessions API (e2e, UC-02, UC-06, UC-07, UC-12)', () => {
       }),
       kaya: await fx.user({
         memberships: [{ institutionId: tid, roles: ['INSTRUCTOR'] }],
+        fullName: 'Dr. Kaya',
       }),
       aydin: await fx.user({
         memberships: [{ institutionId: tid, roles: ['INSTRUCTOR'] }],
@@ -313,18 +314,20 @@ describe('Timetable and sessions API (e2e, UC-02, UC-06, UC-07, UC-12)', () => {
     expect(kaya.body[0]).toMatchObject({
       courseCode: 'COMP4902',
       roomName: 'B-204',
+      instructorUserId: users.kaya.id,
+      instructorName: 'Dr. Kaya',
+      enrolledCount: 1,
       state: 'SCHEDULED',
       windows: [],
       policy: null,
     });
-    expect(
-      (
-        await http()
-          .get(`/api/v1/me/schedule?${range}`)
-          .set(as.elif)
-          .expect(200)
-      ).body,
-    ).toHaveLength(3);
+    const elif = (
+      await http().get(`/api/v1/me/schedule?${range}`).set(as.elif).expect(200)
+    ).body as { instructorName: string | null; enrolledCount: number }[];
+    expect(elif).toHaveLength(3);
+    for (const s of elif) {
+      expect(s).toMatchObject({ instructorName: 'Dr. Kaya', enrolledCount: 1 });
+    }
     expect(
       (
         await http()
@@ -551,8 +554,8 @@ describe('Timetable and sessions API (e2e, UC-02, UC-06, UC-07, UC-12)', () => {
     expect(notOperator.body.code).toBe('NOT_SESSION_OPERATOR');
   });
 
-  it('changes or cancels a scheduled session (UC-07)', async () => {
-    const { nextWednesday, monday, roomB204, term, users, as } =
+  it('changes, moves or cancels a session (UC-07)', async () => {
+    const { nextWednesday, monday, roomB204, roomA110, term, users, as } =
       await generated();
     const path = `/api/v1/sessions/${nextWednesday.id}`;
 
@@ -634,12 +637,61 @@ describe('Timetable and sessions API (e2e, UC-02, UC-06, UC-07, UC-12)', () => {
       .set(as.kaya)
       .send({})
       .expect(200);
-    const afterStart = await http()
+    // During the lecture C-301 is still taken, A-110 is free.
+    await http()
+      .patch(`/api/v1/sessions/${monday.id}`)
+      .set(as.kaya)
+      .send({ roomId: roomC301.id })
+      .expect(409);
+    clock.set('2026-11-09T06:05:00Z');
+    const movedLive = await http()
+      .patch(`/api/v1/sessions/${monday.id}`)
+      .set(as.kaya)
+      .send({ roomId: roomA110.id })
+      .expect(200);
+    expect(movedLive.body).toMatchObject({
+      state: 'ACTIVE',
+      roomName: 'A-110',
+      masterType: 'PHYSICAL',
+    });
+
+    // The classroom device fails: the instructor's phone takes over the same windows.
+    const mobile = await http()
+      .patch(`/api/v1/sessions/${monday.id}`)
+      .set(as.kaya)
+      .send({ masterType: 'MOBILE' })
+      .expect(200);
+    expect(mobile.body).toMatchObject({
+      masterType: 'MOBILE',
+      operatorUserId: users.kaya.id,
+    });
+    expect(mobile.body.windows).toEqual(movedLive.body.windows);
+    const plan = await http()
+      .get(`/api/v1/sessions/${monday.id}/plan`)
+      .set(as.kaya)
+      .expect(200);
+    expect(plan.body.windows).toHaveLength(movedLive.body.windows.length);
+    const back = await http()
+      .patch(`/api/v1/sessions/${monday.id}`)
+      .set(as.kaya)
+      .send({ masterType: 'PHYSICAL' })
+      .expect(200);
+    expect(back.body).toMatchObject({
+      masterType: 'PHYSICAL',
+      operatorUserId: null,
+    });
+
+    await http()
+      .post(`/api/v1/sessions/${monday.id}/end`)
+      .set(as.kaya)
+      .send({})
+      .expect(200);
+    const afterEnd = await http()
       .patch(`/api/v1/sessions/${monday.id}`)
       .set(as.kaya)
       .send({ roomId: roomB204.id })
       .expect(409);
-    expect(afterStart.body.code).toBe('SESSION_INVALID_STATE');
+    expect(afterEnd.body.code).toBe('SESSION_INVALID_STATE');
   });
 
   it('shows a session only to its institution, instructors and enrolled students', async () => {

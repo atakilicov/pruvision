@@ -209,14 +209,43 @@ export class AttendanceSession {
     };
   }
 
-  /** Room and attendance mode can change only before the session starts (UC-07). */
-  changePlan(change: { roomId?: string; masterType?: MasterType }): void {
-    this.assertState('change the plan of', 'SCHEDULED');
+  /**
+   * UC-07: room and attendance mode. Before the start this only changes the
+   * plan. While the session runs it handles interruptions: the lecture moves
+   * to another room, or the classroom device fails and the instructor's phone
+   * takes over (and back). Windows and tokens stay the same, so evidence
+   * already collected keeps counting; the phone switching to Mobile Master
+   * becomes its operator.
+   */
+  changePlan(change: {
+    roomId?: string;
+    masterType?: MasterType;
+    /** Who asks; becomes the operator when a running session goes mobile. */
+    operatorUserId?: string | null;
+  }): void {
+    this.assertState('change the plan of', 'SCHEDULED', 'ACTIVE', 'PAUSED');
+    const masterType = change.masterType ?? this.props.masterType;
+    const running = this.props.state !== 'SCHEDULED';
+    let operatorUserId = this.props.operatorUserId;
+    if (running && masterType !== this.props.masterType) {
+      operatorUserId =
+        masterType === 'MOBILE' ? (change.operatorUserId ?? null) : null;
+    }
     this.props = {
       ...this.props,
       roomId: change.roomId ?? this.props.roomId,
-      masterType: change.masterType ?? this.props.masterType,
+      masterType,
+      operatorUserId,
     };
+  }
+
+  /** True once the session started and until it ends. */
+  get isRunning(): boolean {
+    return this.props.state === 'ACTIVE' || this.props.state === 'PAUSED';
+  }
+
+  get roomId() {
+    return this.props.roomId;
   }
 
   /**

@@ -17,7 +17,10 @@ import { MqttDeviceChannel } from './mqtt/mqtt-device-channel.js';
 import { DeviceScheduleSync } from './schedule/device-schedule-sync.js';
 import { ProvisioningController } from './provisioning/provisioning.controller.js';
 import { ProvisioningService } from './provisioning/provisioning.service.js';
+import { DeviceServerAddress } from './provisioning/server-address.js';
 import { AlertsService } from './registry/alerts.service.js';
+import { ClassroomDeviceController } from './registry/classroom-device.controller.js';
+import { ClassroomDeviceService } from './registry/classroom-device.service.js';
 import { DeviceFirmware } from './registry/device-firmware.js';
 import { DeviceFleet } from './registry/device-fleet.js';
 import { DevicesController } from './registry/devices.controller.js';
@@ -32,10 +35,16 @@ import { PresenceMonitor } from './telemetry/presence-monitor.js';
 /** Physical Masters: provisioning, registry, telemetry, presence (UC-14, UC-15, NFR-E2). */
 @Module({
   imports: [SchedulingModule, InstitutionModule, AttendanceModule],
-  controllers: [ProvisioningController, DevicesController],
+  controllers: [
+    ProvisioningController,
+    DevicesController,
+    ClassroomDeviceController,
+  ],
   providers: [
     ProvisioningService,
+    DeviceServerAddress,
     DevicesService,
+    ClassroomDeviceService,
     DeviceFleet,
     DeviceFirmware,
     AlertsService,

@@ -25,6 +25,7 @@ import { RecordsService } from './records/records.service.js';
 import {
   BulkReviewDto,
   BulkReviewResponse,
+  MarkDto,
   ReviewDto,
   ReviewQueueQuery,
 } from './reviews/dto/review.dto.js';
@@ -92,6 +93,32 @@ export class AttendanceController {
     @IfMatchVersion() version?: number,
   ): Promise<RecordDetailResponse> {
     await this.reviews.decide(id, dto.decision, dto.reason, version);
+    return RecordDetailResponse.fromDetail(await this.records.recordDetail(id));
+  }
+
+  /**
+   * I09: mark a student present or absent by hand at any time after the
+   * start, whatever the evidence says. Audited like a review; late evidence
+   * does not change it afterwards.
+   */
+  @Post('records/:id/marks')
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({
+    name: 'If-Match',
+    required: false,
+    description: 'Record `version`',
+  })
+  async mark(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarkDto,
+    @IfMatchVersion() version?: number,
+  ): Promise<RecordDetailResponse> {
+    await this.reviews.mark(
+      id,
+      dto.present ? 'APPROVED' : 'REJECTED',
+      dto.reason,
+      version,
+    );
     return RecordDetailResponse.fromDetail(await this.records.recordDetail(id));
   }
 

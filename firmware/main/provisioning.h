@@ -9,3 +9,6 @@
 
 /** Blocks until the device is claimed; fills and saves *out. */
 esp_err_t provisioning_run(identity_t *out);
+
+/** The pairing code on the display while waiting for the admin, else NULL. */
+const char *provisioning_code(void);

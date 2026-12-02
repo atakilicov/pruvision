@@ -75,6 +75,11 @@
 .setupDevice {
   max-width: 360px;
 }
+.usbColumn {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
 .wizard {
   background: var(--glass);
   backdrop-filter: var(--glass-blur);

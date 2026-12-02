@@ -143,6 +143,7 @@ The six modules required by NFR-M2 are kept; five supporting modules are added f
 | 9 | `platform` | Firmware releases, OTA roll-outs, fleet and service health. | UC-18 |
 | 10 | `audit` | Append-only audit log (tenant and platform). | NFR-S5 |
 | 11 | `notifications` | In-app notification list, push (FCM) and e-mail delivery. | S07 · UC-03, UC-07, UC-09, UC-11, UC-15 |
+| 12 | `sis` | Connections to student information systems (first: EduMetrics): catalogue sync, section links, attendance push. See `sdd/sis-integration.md`. | UC-13 (extended) · NFR-E1 |
 
 `AttendanceSession` is owned by `scheduling` because it is a planned occurrence with a lifecycle; `attendance` only consumes its context. Putting `policy` in its own module breaks the cycle `scheduling → attendance → scheduling` (scheduling needs the policy snapshot at session start; attendance needs the session context).
 
@@ -163,6 +164,9 @@ graph BT
   reporting --> scheduling
   reporting --> attendance
   platform --> devices
+  sis --> identity
+  sis --> scheduling
+  sis --> attendance
 ```
 
 `audit` and `notifications` are leaf services: every module may call the `AuditWriter` port, and `notifications` reacts to events only. Reverse-direction effects use events, e.g. `institution` → `InstitutionCreated` → `identity` invites the first admin; `InstitutionSuspended` → `identity` revokes refresh tokens.
@@ -181,6 +185,10 @@ The RAD models are analysis models; the following refinements are made for the d
 | `AttendanceMaster` (abstract) → `PhysicalMaster`, `MobileMaster` | `AttendanceSession.masterType { PHYSICAL, MOBILE }`; `PhysicalMaster` is an entity in `devices`; Mobile Master is the session's `operatorMembershipId` + bound phone, **not** a stored entity | Both still share one evaluation path (RAD decision iv); only the physical device needs its own lifecycle (Fig. 12). |
 | `VerificationWindow.beaconMinor : Integer` | `windowIndex` + session-level `identifierSecret`; broadcast token derived per window (`[AD-10]`) | NFR-S1: identifiers must not be predictable or reusable; a stored 16-bit number is neither. |
 | `AttendancePolicy` linked to session as snapshot | `PolicyVersion` in `policy`; the snapshot is copied **by value** into `AttendanceSession.policySnapshot` at start | RAD decision (iii): later changes never alter past results. |
+| `DataImportJob` for SIS data | `sis` module: `SisConnection`, `SisSyncRun`, `SisLink`; the file/JSON import stays add-only | A sync must also withdraw students and replace instructors, which an import never does (§7.6). Scope extension beyond RAD §1; see `sdd/sis-integration.md`. |
+| Fig. 11: only `REVIEW_REQUIRED` gets a manual decision | Adds a **manual mark** (`POST /records/{id}/marks`, I09): from any status after the start, the instructor sets `MANUALLY_APPROVED` (present) or `REJECTED` (absent) with a reason; evaluations never change it afterwards | Instructor feedback (2 Dec 2026): a student present without a working phone, or a phone in class without its student, must be correctable during the lecture, not only after the review queue. Audited as `ATTENDANCE_MARKED`; the rule engine itself still never decides "absent" (NFR-R1). |
+| UC-07: room and mode change only before the start | Also while `ACTIVE`/`PAUSED`: the lecture moves to another room, or the instructor's phone takes over from a failing Physical Master (and back). Windows and tokens stay; the phone switching to `MOBILE` becomes the operator | Instructor feedback (2 Dec 2026); interruption handling (RAD differentiation). |
+| UC-15 is admin-only | `GET /sessions/{id}/device` + `POST /sessions/{id}/device/commands/{resync|identify|reboot}` for the session's instructor (I10) | The instructor stands next to the device; waiting for an admin loses the lecture. Only for a session not yet over, only the device in its room. |
 | Not in analysis model | `Term`, `CalendarException`, `TimetableSlot`, `SessionPause`, `StudentDeviceBinding`, `AuditEntry`, `Notification`, `DeviceAlert`, `DeviceCommand`, `FirmwareRelease`, `ReportExport`, `RetentionRun`, `OutboxEvent` | Needed by UC-07, UC-12, UC-15, UC-17, UC-18, NFR-S2, NFR-S5. |
 
 Enumerations left open in the RAD are fixed as:
@@ -318,7 +326,9 @@ Sessions:
 | GET | `/me/schedule?from&to` | S, I | Own sessions as instructor (assigned course or session instructor) and/or enrolled student; range ≤ 62 days (`422 RANGE_INVALID`). Own record status follows with the attendance module. | UC-02 · S01, S02, I01 |
 | GET | `/sessions?from&to&courseId&state` | I (assigned), A | Session list, range ≤ 62 days. | UC-07 · I01 |
 | GET | `/sessions/{id}` | S (enrolled), I (assigned), A | Detail: state, mode, room, policy snapshot, windows, `planVersion`, `version`. Not visible → `404`. Students' own window results follow with the attendance module. | UC-02, UC-03 · S03, I02 |
-| PATCH | `/sessions/{id}` | I (assigned), A | `roomId`, `masterType` (only `SCHEDULED`; busy room → `409 ROOM_CONFLICT`), `additionalEvidenceEnabled` (until `ENDED`; `422 ADDITIONAL_EVIDENCE_NOT_ALLOWED` if the policy forbids it). Room without a device → `409 ROOM_HAS_NO_DEVICE` follows with the devices module (4a). | UC-07 · I02 |
+| PATCH | `/sessions/{id}` | I (assigned), A | `roomId`, `masterType`, `additionalEvidenceEnabled`, until `ENDED`. A busy room → `409 ROOM_CONFLICT` (for a running session only the rest of it counts). While the session runs, a new room or mode takes over the remaining windows: devices of both rooms get their schedule again, students get `SESSION_MOVED`, and a switch to `MOBILE` makes the caller the operator. `422 ADDITIONAL_EVIDENCE_NOT_ALLOWED` if the policy forbids additional evidence. | UC-07 · I02 |
+| GET | `/sessions/{id}/device` | I (assigned), A | The Physical Master in the session's room: state, `online`, last report, firmware, open alert types (I10). `404 NO_DEVICE_IN_ROOM`; `409 SESSION_INVALID_STATE` once the session is over. | UC-15 · I02 |
+| POST | `/sessions/{id}/device/commands/{resync\|identify\|reboot}` | I (assigned), A | Same commands as `/devices/{id}/…`, audited with the instructor as actor; `identify`/`reboot` need a reporting device (`409 DEVICE_NOT_REPORTING`). | UC-15 · I02 |
 | POST | `/sessions/{id}/start` | I (assigned), A | `SCHEDULED → ACTIVE` from 15 min before `startsAt` (`409 SESSION_TOO_EARLY`); copies the policy snapshot and plans the windows (§7.3). Body `{ masterType? }`. Creating `PENDING` records follows with the attendance module. | UC-06, UC-07 · I02 |
 | POST | `/sessions/{id}/pause` · `/resume` | I (assigned), A | `ACTIVE ↔ PAUSED`; resume returns the shifted window plan and a new `planVersion` (§7.3). | UC-06 5a · I03 |
 | POST | `/sessions/{id}/end` | I (assigned), A | `ACTIVE|PAUSED → ENDED`; cuts the window plan (§7.3). Evaluation follows with the attendance module. | UC-06, UC-07 · I03 |
@@ -342,6 +352,7 @@ Every session command (`PATCH`, `start`, `pause`, `resume`, `end`, `cancel`) acc
 | GET | `/records/{recordId}` | I (assigned), A | Record with evidence summary and review history. | UC-09 · I06 |
 | GET | `/review-queue?courseId&sessionId&cursor` | I (assigned), A | `REVIEW_REQUIRED` records of the courses the caller manages. | UC-09 · I05 |
 | POST | `/records/{recordId}/reviews` | I (assigned), A | `{ decision: APPROVED|REJECTED, reason }` (reason mandatory), optional `If-Match`. Returns the record. Not `REVIEW_REQUIRED` (e.g. late evidence verified it, 3a) → `409 RECORD_NOT_REVIEWABLE`. Audited (`ATTENDANCE_REVIEWED`). | UC-09 · I06 |
+| POST | `/records/{recordId}/marks` | I (assigned), A | `{ present, reason }`, optional `If-Match`: present → `MANUALLY_APPROVED`, absent → `REJECTED`, from any status after the start (I09). Already that status → `409 RECORD_ALREADY_MARKED`. Writes an `AttendanceReview`, audited (`ATTENDANCE_MARKED`), student notified like a review. | UC-09 · I09 |
 | POST | `/reviews/bulk` | I (assigned), A | `{ recordIds[≤100], decision, reason }` → per record `DECIDED`, `NOT_REVIEWABLE`, `FORBIDDEN` or `NOT_FOUND` (3b). | UC-09 · I05 |
 | GET | `/sessions/{id}/qr` | I (assigned), A | QR payload of the current window while the session is `ACTIVE` and additional evidence is enabled; `expiresAt` = window end. Served by `scheduling`. | UC-04 |
 
@@ -407,6 +418,23 @@ Every session command (`PATCH`, `start`, `pause`, `resume`, `end`, `cancel`) acc
 | GET | `/audit-log?action&actorId&entityType&from&to` | A | Tenant audit log. | NFR-S5 |
 | GET | `/me/notifications` | S, I | In-app notifications. | S07 |
 | POST | `/me/notifications/{id}/read` · `/read-all` | S, I | Mark read. | S07 |
+
+### 6.10 `sis`
+
+Outbound calls to the SIS are specified in `sdd/sis-integration.md`. The admin endpoints:
+
+| Method | Path | Roles | Purpose | UC / Screen |
+|---|---|---|---|---|
+| GET · PUT | `/integrations/sis` | A | Connection: provider, base URL, API key (write-only; only its prefix is returned), student e-mail template, sync hour, enabled. | UC-13 · W06 |
+| POST | `/integrations/sis/test` | A | Calls the SIS `GET /terms`; returns its terms or the error code. | UC-13 · W06 |
+| GET · PUT | `/integrations/sis/terms` | A | SIS terms with their links to PRUVISION terms. | UC-13 · W06 |
+| POST | `/integrations/sis/sync` | A | Start a run (`202`); `409 SYNC_RUNNING` if one is active. | UC-13 · W06 |
+| POST | `/integrations/sis/runs/{id}/confirm` | A | Apply a run stopped as `NEEDS_CONFIRMATION` (mass-removal guard). | UC-13 · W06 |
+| GET | `/integrations/sis/runs` · `/{id}` | A | Run history; one run with counts and issues. | UC-13 · W06 |
+| GET | `/integrations/sis/sections?termId` | A | Section ↔ course links. | UC-13 · W06 |
+| POST | `/integrations/sis/sections/merge` | A | `{ sectionKeys[] }` → one course; only courses without sessions (`409 COURSE_HAS_SESSIONS`). | UC-13 · W06 |
+| GET | `/integrations/sis/pushes?status=FAILED` | A | Attendance pushes and their last error. | UC-13 · W06 |
+| POST | `/integrations/sis/pushes/{sessionId}/retry` | A | Send again. | UC-13 · W06 |
 
 ---
 
@@ -538,6 +566,7 @@ The aggregate (`scheduling/sessions/domain/attendance-session.ts`) is plain Type
   - An evaluation moves `PENDING` to its outcome.
   - Late valid evidence can lift `REVIEW_REQUIRED` to `VERIFIED`, never lower a status.
   - Only a review moves `REVIEW_REQUIRED` to `MANUALLY_APPROVED` or `REJECTED`.
+  - A manual mark (I09) sets `MANUALLY_APPROVED` or `REJECTED` from any status; later evaluations and late evidence leave both alone.
 - **Event flow:**
   - `SessionStarted` → one `PENDING` record per enrolled student (`createMany … skipDuplicates`).
   - `SessionEnded` → records for students enrolled meanwhile are added, then all `PENDING`/`REVIEW_REQUIRED` records are evaluated in one transaction.
@@ -625,10 +654,10 @@ Device (Provisioning)                       Backend                       Admin 
 | `scheduling.SessionStarted` | scheduling | attendance (create records) |
 | `scheduling.SessionEnded` | scheduling | attendance (evaluate) |
 | `scheduling.SessionChanged`, `scheduling.SessionsGenerated` | scheduling | devices (republish the room schedule) |
-| `scheduling.SessionCancelled`, `scheduling.SessionMoved` | scheduling | notifications (students, instructors) |
+| `scheduling.SessionCancelled`, `scheduling.SessionMoved` | scheduling | notifications (students, instructors); sis (`SessionCancelled` only, if already pushed) |
 | `policy.PolicyChanged` | policy | devices (window plans in schedules) |
-| `attendance.RecordsEvaluated` | attendance | notifications (student; instructor if review required) |
-| `attendance.RecordReviewed` | attendance | notifications (student) |
+| `attendance.RecordsEvaluated` | attendance | notifications (student; instructor if review required); sis (mark push dirty) |
+| `attendance.RecordReviewed` | attendance | notifications (student); sis (mark push dirty) |
 | `devices.DeviceAlertOpened` | devices | notifications (Institution Admins) |
 | `devices.OtaStatusReported` | devices | platform (roll-out target status) |
 | `reporting.ExportRequested` | reporting | reporting (render CSV/PDF) |
@@ -638,6 +667,8 @@ Device (Provisioning)                       Backend                       Admin 
 |---|---|---|
 | Session clock | `SESSION_CLOCK_MS` (30 s) | Starts `PHYSICAL` sessions as of `startsAt` (actor `SYSTEM`); ends `ACTIVE` sessions after their last window and `PAUSED` ones 30 min after it, so every session is evaluated. Each session in its own transaction; a failure is retried at the next tick. |
 | Device presence | `DEVICE_PRESENCE_MS` (60 s) | Opens `DEVICE_OFFLINE` for devices silent longer than `InstitutionSettings.deviceOfflineAlertMinutes` (default 15), at most one open alert per type. |
+| SIS sync | `SIS_SYNC_MS` (5 min) | Starts a run for each enabled connection whose `syncHourLocal` has passed today and that has not run today. |
+| SIS push | `SIS_PUSH_MS` (15 s) | Sends one snapshot per dirty session; back-off 1 min doubling to 6 h, `FAILED` after 20 attempts. |
 | Retention | `RETENTION_MS` (24 h) | Per institution: deletes evidence older than `evidenceRetentionDays`; anonymises records older than `recordRetentionDays` (random student ID, review reasons cleared, counts kept); records under review are postponed (UC-17 4a). Each run is a `RetentionRun`. Also deletes export files past their expiry. |
 
 **Push and data residency.** Push messages pass through FCM, whose servers are not guaranteed to be in Turkey. Push payloads therefore carry only a notification ID and a generic text; the content is fetched from the API (NFR-L2).
@@ -659,6 +690,7 @@ Device (Provisioning)                       Backend                       Admin 
 | platform | `FirmwareRelease`, `FirmwareRollout`, `RolloutTarget`, `PlatformSetting` |
 | audit | `AuditEntry` (application DB role has `INSERT`/`SELECT` only) |
 | notifications | `Notification`, `PushToken` |
+| sis | `SisConnection` (API key sealed with `SecretBox`), `SisTermLink`, `SisLink`, `SisSyncRun`, `SisPush` |
 | shared | `OutboxEvent` |
 
 Every tenant table has `institutionId`, which is part of composite indexes and unique keys. Repositories always filter by it (§2.1 rule 2), and e2e tests try cross-tenant access. PostgreSQL RLS can be enabled later as a second barrier.
@@ -685,7 +717,7 @@ The schema lives in `apps/api/prisma/schema/` (one `.prisma` file per module). T
 | NFR-M1 | `policy` module, versions |
 | NFR-M2 | Module map (§3), `EvidenceVerifier` strategies `[AD-11]` |
 | NFR-I3 / E2 | REST (§6), MQTT (§8) |
-| NFR-E1 | Import pipeline + `/integrations/imports` |
+| NFR-E1 | Import pipeline + `/integrations/imports`; SIS sync and attendance push (`sis`, `sdd/sis-integration.md`) |
 | NFR-E4 | `reporting.export` (CSV, PDF) |
 | NFR-U4 | Localised problem details, `locale` in profile and device config |
 | NFR-L1 / L2 | Retention job, no location data in any payload, content-free push |

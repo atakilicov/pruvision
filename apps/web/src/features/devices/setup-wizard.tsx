@@ -37,10 +37,17 @@ const PAIRING = pairingScreen({ code: 'K7Q2-M9XD', serial: 'PM-S3-4B1FC4' });
  * All fields live in one form, so a failed registration keeps every value
  * and jumps back to the step with the problem.
  */
-export function SetupWizard({ rooms }: { rooms: { id: string; name: string }[] }) {
+export function SetupWizard({
+  rooms,
+  initial,
+}: {
+  rooms: { id: string; name: string }[];
+  /** Read from the device over USB: the wizard starts at the room. */
+  initial?: { serialNumber: string; pairingCode: string };
+}) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [step, setStep] = useState(POWER);
+  const [step, setStep] = useState(initial ? ROOM : POWER);
   const [clientErrors, setClientErrors] = useState<Errors>({});
   const { state, pending, onSubmit } = useFormAction<RegisterState>(registerDevice, {});
 
@@ -124,10 +131,13 @@ export function SetupWizard({ rooms }: { rooms: { id: string; name: string }[] }
             <details className={styles.help}>
               <summary>The display shows something else</summary>
               <dl>
-                <dt>Stays on “Connecting to Wi-Fi…”</dt>
+                <dt>Stays on “Connecting to Wi-Fi…” or shows “No Wi-Fi”</dt>
                 <dd>
-                  The device cannot join its network. The network name and password are set when the device is
-                  prepared; ask whoever prepared it, or check that the network is in range.
+                  The device cannot join its network.{' '}
+                  <Link className={linkClass} href="/devices/usb">
+                    Set up its Wi-Fi over USB
+                  </Link>{' '}
+                  from this computer; that page also registers it.
                 </dd>
                 <dt>Stays on “Connecting to server…”</dt>
                 <dd>
@@ -167,6 +177,7 @@ export function SetupWizard({ rooms }: { rooms: { id: string; name: string }[] }
               <input
                 className={`${inputClass} ${monoClass}`}
                 name="serialNumber"
+                defaultValue={initial?.serialNumber}
                 placeholder="PM-S3-4B1FC4"
                 autoComplete="off"
                 autoCapitalize="characters"
@@ -189,6 +200,7 @@ export function SetupWizard({ rooms }: { rooms: { id: string; name: string }[] }
               <input
                 className={`${inputClass} ${monoClass}`}
                 name="pairingCode"
+                defaultValue={initial?.pairingCode}
                 placeholder="K7Q2-M9XD"
                 autoComplete="off"
                 autoCapitalize="characters"

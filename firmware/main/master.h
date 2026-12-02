@@ -20,3 +20,6 @@ void master_report_event(const char *event);
 
 /** Draws the current state again after a temporary screen. */
 void master_request_redraw(void);
+
+/** Fig. 12 state for the panel over USB, e.g. "READY"; NULL before master_run. */
+const char *master_state(void);

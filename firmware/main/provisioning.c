@@ -14,7 +14,7 @@
 #include "mbedtls/x509_csr.h"
 #include "nvs.h"
 #include "psa/crypto.h"
-#include "sdkconfig.h"
+#include "settings.h"
 #include "ui.h"
 
 static const char *TAG = "provisioning";
@@ -30,6 +30,20 @@ static const char CROCKFORD[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 // The pending enrolment (key, CSR, code) survives a restart, so a device that
 // reboots between the admin's claim and its next poll still gets its certificate.
 #define PENDING_NAMESPACE "pv_enrol"
+
+// The code the display shows, for the panel over USB; empty when none.
+static char shown_code[9];
+
+static void show_code(const char *code, time_t expires_at)
+{
+    strlcpy(shown_code, code, sizeof(shown_code));
+    ui_show_pairing(identity_serial(), code, expires_at);
+}
+
+const char *provisioning_code(void)
+{
+    return shown_code[0] ? shown_code : NULL;
+}
 
 static void new_pairing_code(char out[9])
 {
@@ -123,8 +137,8 @@ static esp_err_t generate_key_and_csr(char *key_pem, char *csr_pem)
 /** POSTs a JSON body; returns the HTTP status (or -1) and the NUL-terminated response. */
 static int post_json(const char *path, cJSON *body, char *response, size_t response_size)
 {
-    char url[160];
-    snprintf(url, sizeof(url), "%s%s", CONFIG_PV_API_URL, path);
+    char url[200];
+    snprintf(url, sizeof(url), "%s%s", settings_get()->api_url, path);
     char *payload = cJSON_PrintUnformatted(body);
     if (!payload) {
         return -1;
@@ -185,6 +199,7 @@ static int enrol(const char *code, const char *csr_pem, char *response)
         ESP_LOGI(TAG, "Enrolled with code %s, polling every %d s", code, poll);
         return poll > 0 ? poll : 5;
     }
+    shown_code[0] = '\0'; // the error screen replaces the code
     if (status == 409) {
         ESP_LOGW(TAG, "Serial %s is already registered: decommission it in the panel first", identity_serial());
         ui_show_status(UI_STEP_ALREADY_REGISTERED, identity_serial());
@@ -223,8 +238,8 @@ static bool read_claim(const char *response, char *key_pem, identity_t *out)
 
 esp_err_t provisioning_run(identity_t *out)
 {
-    if (strlen(CONFIG_PV_API_URL) == 0) {
-        ESP_LOGE(TAG, "No API URL: set CONFIG_PV_API_URL in firmware/sdkconfig.local");
+    if (strlen(settings_get()->api_url) == 0) {
+        ESP_LOGE(TAG, "No server address: set it in the web panel over USB");
         ui_show_status(UI_STEP_SERVER_UNREACHABLE, identity_serial());
         return ESP_ERR_INVALID_STATE;
     }
@@ -265,12 +280,13 @@ esp_err_t provisioning_run(identity_t *out)
                 if (err == ESP_OK) {
                     clear_pending();
                 }
+                shown_code[0] = '\0';
                 ESP_LOGI(TAG, "Claimed as device %s (%s)", out->device_id, esp_err_to_name(err));
                 break;
             }
             if (status == 202) {
                 if (!code_shown) {
-                    ui_show_pairing(identity_serial(), code, code_expires);
+                    show_code(code, code_expires);
                     code_shown = true;
                 }
                 vTaskDelay(pdMS_TO_TICKS(poll_secs * 1000));
@@ -278,6 +294,8 @@ esp_err_t provisioning_run(identity_t *out)
             }
             if (status != 404) {
                 ESP_LOGW(TAG, "Poll failed, HTTP %d", status);
+                ui_show_status(UI_STEP_SERVER_UNREACHABLE, identity_serial());
+                shown_code[0] = '\0';
                 code_shown = false; // the error screen replaced it
                 vTaskDelay(pdMS_TO_TICKS(RETRY_SECS * 1000));
                 continue;
@@ -294,7 +312,7 @@ esp_err_t provisioning_run(identity_t *out)
         if (have_code) {
             poll_secs = result;
             code_expires = time(NULL) + 15 * 60;
-            ui_show_pairing(identity_serial(), code, code_expires);
+            show_code(code, code_expires);
             code_shown = true;
             vTaskDelay(pdMS_TO_TICKS(poll_secs * 1000));
         } else {

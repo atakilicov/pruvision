@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ActionButton } from '@/components/ui/action-button';
 import { AutoRefresh } from '@/components/ui/auto-refresh';
 import {
@@ -8,6 +9,7 @@ import {
   Button,
   Card,
   Grid,
+  linkClass,
   monoClass,
   Muted,
   Note,
@@ -131,8 +133,12 @@ export default async function DevicePage({ params }: PageProps<'/devices/[id]'>)
       )}
       {silent && device.lastSeenAt && (
         <Note>
-          The device has not reported since {formatDateTime(device.lastSeenAt)}. Check its power and Wi-Fi.
-          While offline it follows the schedule it already has; changes below reach it when it reconnects.
+          The device has not reported since {formatDateTime(device.lastSeenAt)}. Check its power and Wi-Fi; if
+          its network changed,{' '}
+          <Link className={linkClass} href="/devices/usb">
+            set it up over USB
+          </Link>
+          . While offline it follows the schedule it already has; changes below reach it when it reconnects.
         </Note>
       )}
       {silent && !device.lastSeenAt && (

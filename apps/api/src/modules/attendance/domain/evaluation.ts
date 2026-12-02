@@ -68,3 +68,30 @@ export function statusAfterReview(
   }
   return decision === 'APPROVED' ? 'MANUALLY_APPROVED' : 'REJECTED';
 }
+
+/**
+ * The instructor marks a student by hand at any time after the start, e.g.
+ * present without a working phone, or absent although the phone was in the
+ * room. Overrides the rule engine and earlier decisions; it is a review
+ * decision like UC-09 and audited the same way. Late evidence never changes
+ * the result afterwards (statusAfterEvaluation keeps manual statuses).
+ */
+export function statusAfterMark(
+  current: AttendanceStatus,
+  decision: ReviewDecision,
+): AttendanceStatus {
+  const next = decision === 'APPROVED' ? 'MANUALLY_APPROVED' : 'REJECTED';
+  const alreadyPresent =
+    decision === 'APPROVED' &&
+    (current === 'VERIFIED' || current === 'MANUALLY_APPROVED');
+  if (alreadyPresent || current === next) {
+    throw DomainError.conflict(
+      'RECORD_ALREADY_MARKED',
+      decision === 'APPROVED'
+        ? 'The student already counts as present'
+        : 'The student already counts as absent',
+      { status: current },
+    );
+  }
+  return next;
+}

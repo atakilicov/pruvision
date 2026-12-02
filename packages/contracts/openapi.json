@@ -2452,7 +2452,7 @@
             "bearer": []
           }
         ],
-        "summary": "UC-07: room and mode before the start (ROOM_CONFLICT), additional evidence until the end.",
+        "summary": "UC-07: room, mode and additional evidence until the end (ROOM_CONFLICT).\nDuring the lecture: move rooms, or switch to the Mobile Master when the\nclassroom device fails; the caller becomes the operator.",
         "tags": [
           "Sessions"
         ]
@@ -3099,6 +3099,61 @@
         ]
       }
     },
+    "/api/v1/records/{id}/marks": {
+      "post": {
+        "operationId": "AttendanceController_mark",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Record `version`",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordDetailResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "I09: mark a student present or absent by hand at any time after the\nstart, whatever the evidence says. Audited like a review; late evidence\ndoes not change it afterwards.",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
     "/api/v1/reviews/bulk": {
       "post": {
         "operationId": "AttendanceController_bulk",
@@ -3428,6 +3483,33 @@
           }
         ],
         "summary": "UC-14: serial number and pairing code as shown on the device in Provisioning.",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/api/v1/devices/server-address": {
+      "get": {
+        "operationId": "DevicesController_serverAddress",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceServerResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Setup over USB: the server addresses the panel writes to a device.",
         "tags": [
           "Devices"
         ]
@@ -3815,6 +3897,83 @@
         ],
         "tags": [
           "Devices"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/device": {
+      "get": {
+        "operationId": "ClassroomDeviceController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassroomDeviceResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/device/commands/{command}": {
+      "post": {
+        "operationId": "ClassroomDeviceController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "command",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "resync",
+                "reboot",
+                "identify"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "`resync` sends schedule, configuration and time again; `identify` flashes\nthe display for 30 s; `reboot` restarts it. `identify` and `reboot` need a\nreporting device (409 DEVICE_NOT_REPORTING).",
+        "tags": [
+          "Sessions"
         ]
       }
     },
@@ -7401,6 +7560,15 @@
           "instructorUserId": {
             "type": "string"
           },
+          "instructorName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Full name of the session's instructor; null when unknown."
+          },
+          "enrolledCount": {
+            "type": "number",
+            "description": "Students enrolled in the course."
+          },
           "startsAt": {
             "format": "date-time",
             "type": "string"
@@ -7487,6 +7655,8 @@
           "roomId",
           "roomName",
           "instructorUserId",
+          "instructorName",
+          "enrolledCount",
           "startsAt",
           "endsAt",
           "state",
@@ -8150,6 +8320,24 @@
           "reason"
         ]
       },
+      "MarkDto": {
+        "type": "object",
+        "properties": {
+          "present": {
+            "type": "boolean",
+            "description": "True: present (MANUALLY_APPROVED); false: absent (REJECTED)."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "present",
+          "reason"
+        ]
+      },
       "BulkReviewDto": {
         "type": "object",
         "properties": {
@@ -8585,6 +8773,26 @@
           "roomId"
         ]
       },
+      "DeviceServerResponse": {
+        "type": "object",
+        "properties": {
+          "apiUrl": {
+            "type": "string",
+            "description": "Base URL for provisioning, e.g. http://192.168.1.20:3000."
+          },
+          "mqttHost": {
+            "type": "string"
+          },
+          "mqttPort": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "apiUrl",
+          "mqttHost",
+          "mqttPort"
+        ]
+      },
       "UpdateDeviceConfigDto": {
         "type": "object",
         "properties": {
@@ -8685,6 +8893,65 @@
           "createdAt",
           "sentAt",
           "ackedAt"
+        ]
+      },
+      "ClassroomDeviceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string"
+          },
+          "roomName": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "description": "Last state reported by the device (Fig. 12), e.g. BROADCASTING, SAFE_HOLD."
+          },
+          "online": {
+            "type": "boolean",
+            "description": "Reported within the institution's offline limit."
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "firmwareVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "timeSource": {
+            "type": "string",
+            "nullable": true,
+            "description": "NTP, RTC or NONE; without trusted time the device stays in Safe Hold."
+          },
+          "openAlerts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SAFE_HOLD",
+                "DEVICE_OFFLINE",
+                "OTA_FAILED"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "serialNumber",
+          "roomName",
+          "state",
+          "online",
+          "lastSeenAt",
+          "firmwareVersion",
+          "timeSource",
+          "openAlerts"
         ]
       },
       "NotificationResponse": {

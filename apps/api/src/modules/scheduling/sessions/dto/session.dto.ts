@@ -57,7 +57,11 @@ export class CancelSessionDto {
   reason: string;
 }
 
-/** UC-07: room and mode only before the start; additional evidence until the end. */
+/**
+ * UC-07: room, mode and additional evidence until the session ends. While it
+ * runs, a new room or mode takes over the remaining windows (lecture moved,
+ * classroom device failed).
+ */
 export class UpdateSessionDto {
   @IsOptional()
   @IsUUID()

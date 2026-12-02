@@ -31,6 +31,12 @@ export async function listCommands(id: string) {
   return unwrap(await client.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } }));
 }
 
+/** Setup over USB: this server as Physical Masters reach it. */
+export async function deviceServerAddress() {
+  const client = await api();
+  return unwrap(await client.GET('/api/v1/devices/server-address'));
+}
+
 /** Rooms without a Physical Master; `keep` stays in the list (the device's own room). */
 export async function freeRooms(keep?: string | null) {
   const [rooms, devices] = await Promise.all([listRooms(), listDevices()]);

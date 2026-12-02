@@ -11,7 +11,7 @@ Everything below is what the backend implements and tests today (`test/devices.e
 
 ## 1. Provisioning (UC-14, SCN-07)
 
-Wi-Fi credentials are given locally (ESP-IDF provisioning, outside this protocol). Then:
+Wi-Fi credentials and the server address are given locally, over USB from the web panel (§1.1). Then:
 
 1. **Generate keys and a code.**
    - Generate an **EC P-256** key pair and keep the private key in NVS (encrypted flash if available). It never leaves the device.
@@ -52,6 +52,25 @@ Wi-Fi credentials are given locally (ESP-IDF provisioning, outside this protocol
 5. Move to **CONNECTING** (Fig. 12).
 
 The endpoints are rate-limited per IP.
+
+### 1.1 Setup over USB (Web Serial)
+
+The panel's "Set up over USB" page (`/devices/usb`, Chrome or Edge) talks to a device plugged into the admin's computer through its built-in USB serial port (Espressif VID `0x303A`). It works in every state, before and after registration.
+
+- One JSON object per line in each direction. The device's log shares the port, so its answers are prefixed with `@pv ` and may start in the middle of a log line; a request's `id` comes back in its answer.
+- Opening the port restarts the device (macOS raises DTR/RTS on open). The panel therefore asks `info` again until the device answers.
+
+| Request | Answer |
+|---|---|
+| `{"id":1,"cmd":"info"}` | `{"type":"info","id":1,"serial","firmware","hwRevision","wifi":{"ssid","connected","ip","rssi","problem"},"server":{"apiUrl","mqttHost"},"deviceId","pairingCode","state","brokerConnected","timeReliable","windowOpen"}` |
+| `{"id":2,"cmd":"scan"}` | `{"type":"scan","id":2,"networks":[{"ssid","rssi","secure"}]}`, strongest first, each name once |
+| `{"id":3,"cmd":"set","ssid","password","apiUrl","mqttHost"}` | `{"type":"saved","id":3}`, then the device restarts |
+| anything else | `{"type":"error","id":…,"error":"UNKNOWN_COMMAND"}` |
+
+- `wifi.problem`: `NO_NETWORK` (none set), `NO_AP_FOUND`, `AUTH_FAILED`, `OTHER`, or `null`.
+- `set` errors: `SSID_INVALID`, `PASSWORD_INVALID` (1–7 or more than 63 characters), `API_URL_INVALID` (not `http(s)://`), `MQTT_HOST_INVALID`, `WINDOW_OPEN` (refused while a window is broadcast, like the button), `STORAGE_FAILED`. Without `password` the stored one is kept, but only for the same network.
+- The settings live in NVS (`pv_net`) and replace the build's development values (`sdkconfig.local`). `mqttHost` overrides the broker host received at the claim, so a registered device follows a server that moved without being registered again. A factory reset erases them.
+- The panel fills `apiUrl` and `mqttHost` from `GET /api/v1/devices/server-address`: `API_PUBLIC_URL` and `MQTT_PUBLIC_HOST`, where `localhost` stands for the server's current LAN address. In development `make up` adds that address to the broker certificate when it is missing.
 
 ## 2. MQTT connection
 
@@ -142,13 +161,27 @@ QR payload  = "pvq1." base64url(sessionId as 16 bytes) "." w "." base64url(qrMac
 | `bleToken(4)` | `78524d65dd012a8adeb1e14d5b1f821e` |
 | QR, session `0193a5f0-1111-7aaa-8bbb-000000000001`, window 2 | `pvq1.AZOl8BEReqqLuwAAAAAAAQ.2.VFgZhhWHf3O5lSSL` |
 
-**Open (WP3): on-air encoding.**
+**On-air encoding (decided 25 Oct 2026, WP3).** The student app submits the token as hex, all 16 bytes or the first 8; the backend accepts both.
 
-- The student app submits the token as hex, either all 16 bytes or the first 8. The backend accepts both.
-- Candidate encodings:
-  - **Service data** under a fixed PRUVISION 16-bit or 128-bit service UUID.
-  - **A rotating 128-bit service UUID** equal to the 16-byte token. Needed if Mobile Master on iOS must match, because iOS cannot advertise service data.
-- Pick one after the scanning tests on iOS and Android, then update this section.
+| Packet | Content | Why |
+|---|---|---|
+| Advertising data (30 bytes) | Incomplete list of 128-bit UUIDs: the fixed PRUVISION UUID `0aee33cd-f46f-4fab-9f40-77fd713135c2`. Manufacturer specific data: company `0xFFFF` + the first 8 token bytes. No flags. | Passive scans see only this packet. iOS scans passively in the background and with the screen off ([Apple Developer Forums](https://developer.apple.com/forums/thread/776117)), and its background scan needs a known service UUID in it. Android's screen-off scan filters on the same UUID. |
+| Scan response (22 bytes) | Incomplete list of 128-bit UUIDs: the token (text form = token hex as 8-4-4-4-12, bytes reversed on air). Complete local name `PV`. | Active scans (foreground) get all 16 bytes. |
+
+- **Address:** each token is advertised from a new non-resolvable private address. In the background iOS reports a known peripheral only once while it scans, so every window has to look like a new device to wake the student app.
+- **No flags:** a non-connectable broadcaster does not need them, and with them the UUID and the 8 bytes do not fit into 31 bytes.
+- **Company `0xFFFF`:** the Bluetooth SIG reserves it for internal use and testing. A production device needs a company identifier of its own.
+- **Mobile Master:**
+  - Android advertises the same layout (`apps/mobile/src/lib/ble/layout.ts`).
+  - iOS can advertise only UUIDs (the fixed UUID and the token UUID), and it places them itself. A student iPhone in the background may therefore miss an iPhone Mobile Master's token.
+- **Why not the candidates of 24 Oct:**
+  - A rotating service UUID alone cannot be filtered in the background.
+  - Service data in the scan response is lost to passive scans.
+  - Android's `ScanFilter.setServiceUuid` does not match a service-data UUID.
+- **Measured on Android (Samsung SM-S731B, 25 Oct), with the test firmware:**
+  - Evidence was `ACCEPTED` 2–25 s after a window opened, including with the screen off and with the app never opened (an alarm starts a foreground service; see `apps/mobile`).
+  - Samsung downgrades a screen-off scan after about 90 s, so the app restarts it every 60 s.
+- **iOS:** to be measured with this layout.
 
 **First scan test, 24 Oct 2026** (ESP32-S3-Zero, `firmware/`, legacy non-connectable scannable advertising every 250 ms):
 
@@ -260,6 +293,6 @@ pnpm tsx scripts/create-dev-broker-certs.ts 192.168.1.20   # broker cert; add th
 docker compose up -d mosquitto                      # repo root
 ```
 
-Then set `MQTT_PUBLIC_HOST` to the address the ESP32 can reach. Point the firmware's `{API}` at `http://<laptop-ip>:3000`.
+`MQTT_PUBLIC_HOST=localhost` hands devices the laptop's current LAN address, and `make up` keeps the broker certificate in step with it. A device gets its network and `{API}` over USB from the panel (§1.1); `CONFIG_PV_WIFI_*` and `CONFIG_PV_API_URL` in `sdkconfig.local` are only the defaults until then.
 
 The Mosquitto setup has not been run in this environment yet (no Docker there). Report any start-up error.

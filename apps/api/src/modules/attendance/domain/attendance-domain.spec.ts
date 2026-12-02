@@ -3,6 +3,7 @@ import { bleToken } from '../../../shared/identifiers/window-token.js';
 import {
   evaluate,
   statusAfterEvaluation,
+  statusAfterMark,
   statusAfterReview,
 } from './evaluation.js';
 import type { VerificationContext } from './evidence.js';
@@ -218,5 +219,20 @@ describe('rule engine (FR-06, NFR-R1)', () => {
     expect(() => statusAfterReview('VERIFIED', 'REJECTED')).toThrowError(
       expect.objectContaining({ code: 'RECORD_NOT_REVIEWABLE' }),
     );
+  });
+
+  it('lets the instructor mark present or absent by hand (I09)', () => {
+    expect(statusAfterMark('PENDING', 'APPROVED')).toBe('MANUALLY_APPROVED');
+    expect(statusAfterMark('VERIFIED', 'REJECTED')).toBe('REJECTED');
+    expect(statusAfterMark('REJECTED', 'APPROVED')).toBe('MANUALLY_APPROVED');
+    expect(statusAfterMark('MANUALLY_APPROVED', 'REJECTED')).toBe('REJECTED');
+    expect(() => statusAfterMark('VERIFIED', 'APPROVED')).toThrowError(
+      expect.objectContaining({ code: 'RECORD_ALREADY_MARKED' }),
+    );
+    expect(() => statusAfterMark('REJECTED', 'REJECTED')).toThrowError(
+      expect.objectContaining({ code: 'RECORD_ALREADY_MARKED' }),
+    );
+    // Evidence arriving later leaves the instructor's decision alone.
+    expect(statusAfterEvaluation('REJECTED', 'VERIFIED')).toBe('REJECTED');
   });
 });

@@ -5,8 +5,9 @@ import { defineConfig } from '@playwright/test';
 // Panel e2e: the real API against its own seeded database, and the built panel.
 // Prepare once: createdb pruvision_e2e_web, then `prisma migrate deploy` and
 // `prisma db seed` in apps/api with E2E_DATABASE_URL; build both apps.
-const API_PORT = 3100;
-const WEB_PORT = 3101;
+// Other ports with E2E_API_PORT / E2E_WEB_PORT when these are taken.
+const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3101);
 const databaseUrl =
   process.env.E2E_DATABASE_URL ?? 'postgresql://pruvision@localhost:54329/pruvision_e2e_web?schema=public';
 

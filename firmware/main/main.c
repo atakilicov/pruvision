@@ -9,9 +9,11 @@
 #include "master.h"
 #include "net.h"
 #include "provisioning.h"
+#include "settings.h"
 #include "timesync.h"
 #include "tokens.h"
 #include "ui.h"
+#include "usb_setup.h"
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -33,17 +35,32 @@ static void init_nvs(void)
     ESP_ERROR_CHECK(err);
 }
 
+/** The Wi-Fi problem screen: retrying, or no network set yet. */
+static void show_no_wifi(void)
+{
+    const char *ssid = settings_get()->ssid;
+    if (ssid[0]) {
+        ui_show_status(UI_STEP_NO_WIFI, ssid);
+    } else {
+        ui_show_status(UI_STEP_SETUP_WIFI, identity_serial());
+    }
+}
+
 /** Wi-Fi and SNTP; both keep retrying in the background after the waits. */
 static void connect(void)
 {
-    ui_show_status(UI_STEP_WIFI, CONFIG_PV_WIFI_SSID);
-    if (net_start() != ESP_OK) {
-        ui_show_status(UI_STEP_NO_WIFI, CONFIG_PV_WIFI_SSID);
-        return;
+    ESP_ERROR_CHECK(net_start());
+    if (!settings_get()->ssid[0]) {
+        show_no_wifi();
+        // Until a network is set over USB, which restarts the device.
+        while (!net_is_connected()) {
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
     }
+    ui_show_status(UI_STEP_WIFI, settings_get()->ssid);
     if (!net_wait_connected(15000)) {
         ESP_LOGW(TAG, "No Wi-Fi yet, still trying in the background");
-        ui_show_status(UI_STEP_NO_WIFI, CONFIG_PV_WIFI_SSID);
+        show_no_wifi();
         net_wait_connected(45000);
     }
     // SNTP is started either way; it syncs as soon as the network comes up.
@@ -61,6 +78,7 @@ void app_main(void)
 {
     init_nvs();
     identity_init();
+    settings_load();
     setenv("TZ", CONFIG_PV_TZ, 1);
     tzset();
 
@@ -78,6 +96,9 @@ void app_main(void)
         .redraw = master_request_redraw,
     };
     ESP_ERROR_CHECK(button_start(&button));
+    if (usb_setup_start() != ESP_OK) {
+        ESP_LOGW(TAG, "Setup over USB is not available");
+    }
 
     if (!token_self_test()) {
         ESP_LOGE(TAG, "Token self-test FAILED, not broadcasting");
@@ -91,7 +112,7 @@ void app_main(void)
         ESP_LOGI(TAG, "Not claimed yet: Provisioning");
         // Enrolment needs the network and valid certificate dates, i.e. reliable time.
         if (!net_is_connected()) {
-            ui_show_status(UI_STEP_NO_WIFI, CONFIG_PV_WIFI_SSID);
+            show_no_wifi();
         } else if (!timesync_is_reliable()) {
             ui_show_status(UI_STEP_TIME, NULL);
         }

@@ -24,6 +24,7 @@ typedef enum {
 typedef enum {
     UI_STEP_WIFI,                // 02a connecting to Wi-Fi (icon under the logo)
     UI_STEP_NO_WIFI,             // 02b Wi-Fi failed, retrying (detail: SSID)
+    UI_STEP_SETUP_WIFI,          // 02c no network set: set it in the panel over USB (detail: serial)
     UI_STEP_TIME,                // 03 syncing time (icon under the logo)
     UI_STEP_SERVER_UNREACHABLE,  // 05a enrolment or poll failed (detail: serial)
     UI_STEP_ALREADY_REGISTERED,  // 05b 409 from the API (detail: serial)

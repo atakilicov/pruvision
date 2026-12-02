@@ -70,7 +70,8 @@ static void factory_reset(void)
 {
     report("BUTTON_FACTORY_RESET");
     beacon_stop();
-    // Credentials, the pending enrolment and the PHY calibration; Wi-Fi comes from the build.
+    // Credentials, the pending enrolment, the network set over USB (the build's values apply
+    // again) and the PHY calibration.
     nvs_flash_erase();
     vTaskDelay(pdMS_TO_TICKS(500));
     esp_restart();

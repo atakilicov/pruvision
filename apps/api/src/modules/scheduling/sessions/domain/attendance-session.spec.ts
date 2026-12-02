@@ -170,6 +170,44 @@ describe('AttendanceSession', () => {
     expect(() => session.changePlan({ roomId: 'r2' })).toThrow();
   });
 
+  it('moves a running session and hands it to the phone and back', () => {
+    const session = scheduled();
+    session.start({
+      now: at('09:00'),
+      policy,
+      masterType: 'PHYSICAL',
+      operatorUserId: 'u1',
+    });
+    const windows = session.toProps().windows;
+
+    session.changePlan({ roomId: 'r2' });
+    expect(session.toProps()).toMatchObject({
+      roomId: 'r2',
+      masterType: 'PHYSICAL',
+      operatorUserId: null,
+    });
+
+    session.changePlan({ masterType: 'MOBILE', operatorUserId: 'u1' });
+    expect(session.toProps()).toMatchObject({
+      masterType: 'MOBILE',
+      operatorUserId: 'u1',
+    });
+
+    session.pause(at('09:12'));
+    session.changePlan({ masterType: 'PHYSICAL', operatorUserId: 'u1' });
+    expect(session.toProps()).toMatchObject({
+      masterType: 'PHYSICAL',
+      operatorUserId: null,
+    });
+    expect(session.toProps().windows).toEqual(windows);
+
+    session.resume(at('09:13'));
+    session.end(at('09:30'));
+    expect(() => session.changePlan({ roomId: 'r3' })).toThrowError(
+      expect.objectContaining({ code: 'SESSION_INVALID_STATE' }),
+    );
+  });
+
   it('respects the policy for additional evidence', () => {
     const session = scheduled();
     expect(() => session.setAdditionalEvidence(true, false)).toThrowError(

@@ -4,8 +4,8 @@ menu "PRUVISION"
         string "Wi-Fi SSID (development)"
         default ""
         help
-            Development only; production devices get Wi-Fi through local provisioning.
-            Put it in firmware/sdkconfig.local, which is not committed.
+            Default until a network is set in the web panel over USB (usb_setup.c),
+            which is kept in NVS. Put it in firmware/sdkconfig.local, which is not committed.
 
     config PV_WIFI_PASSWORD
         string "Wi-Fi password (development)"
@@ -16,6 +16,7 @@ menu "PRUVISION"
         default ""
         help
             For example http://192.168.1.20:3000 (development, in sdkconfig.local).
+            Default until the panel sets the server over USB.
 
     config PV_NTP_SERVER
         string "SNTP server"

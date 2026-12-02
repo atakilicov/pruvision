@@ -5,6 +5,7 @@
 // kept in NVS. The private key never leaves the device.
 
 #include <stdbool.h>
+#include <stddef.h>
 #include "esp_err.h"
 
 #define FIRMWARE_VERSION "0.1.0"
@@ -24,6 +25,9 @@ void identity_init(void);
 
 /** e.g. PM-S3-4B1FC4 (matches ^[A-Z0-9][A-Z0-9-]{3,39}$). */
 const char *identity_serial(void);
+
+/** The device ID once claimed; false (and "") before. Cheap: no certificates are read. */
+bool identity_device_id(char *out, size_t size);
 
 /** Loads stored credentials; false when the device has not been claimed. */
 bool identity_load(identity_t *out);

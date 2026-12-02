@@ -34,6 +34,7 @@ export class Fixtures {
       status?: 'ACTIVE' | 'INACTIVE';
     }[];
     platformRoles?: PlatformRole[];
+    fullName?: string;
   }) {
     passwordHash ??= new PasswordHasher().hash(PASSWORD);
     const email = `user-${randomUUID()}@test.local`;
@@ -41,7 +42,7 @@ export class Fixtures {
     const user = await this.prisma.userAccount.create({
       data: {
         email,
-        fullName: 'Test User',
+        fullName: options.fullName ?? 'Test User',
         passwordHash: await passwordHash,
         memberships: {
           create: (options.memberships ?? []).map((m) => ({

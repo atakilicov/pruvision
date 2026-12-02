@@ -726,7 +726,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** UC-07: room and mode before the start (ROOM_CONFLICT), additional evidence until the end. */
+        /**
+         * UC-07: room, mode and additional evidence until the end (ROOM_CONFLICT).
+         *     During the lecture: move rooms, or switch to the Mobile Master when the
+         *     classroom device fails; the caller becomes the operator.
+         */
         patch: operations["SessionsController_update"];
         trace?: never;
     };
@@ -963,6 +967,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/{id}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I09: mark a student present or absent by hand at any time after the
+         *     start, whatever the evidence says. Audited like a review; late evidence
+         *     does not change it afterwards.
+         */
+        post: operations["AttendanceController_mark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews/bulk": {
         parameters: {
             query?: never;
@@ -1089,6 +1114,23 @@ export interface paths {
         put?: never;
         /** UC-14: serial number and pairing code as shown on the device in Provisioning. */
         post: operations["DevicesController_claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/server-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Setup over USB: the server addresses the panel writes to a device. */
+        get: operations["DevicesController_serverAddress"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1272,6 +1314,43 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["DevicesController_acknowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ClassroomDeviceController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/device/commands/{command}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `resync` sends schedule, configuration and time again; `identify` flashes
+         *     the display for 30 s; `reboot` restarts it. `identify` and `reboot` need a
+         *     reporting device (409 DEVICE_NOT_REPORTING).
+         */
+        post: operations["ClassroomDeviceController_send"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2423,6 +2502,10 @@ export interface components {
             roomId: string;
             roomName: string;
             instructorUserId: string;
+            /** @description Full name of the session's instructor; null when unknown. */
+            instructorName: string | null;
+            /** @description Students enrolled in the course. */
+            enrolledCount: number;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
@@ -2652,6 +2735,11 @@ export interface components {
             /** @description Mandatory (FR-11), e.g. "Present, phone battery empty – confirmed in class". */
             reason: string;
         };
+        MarkDto: {
+            /** @description True: present (MANUALLY_APPROVED); false: absent (REJECTED). */
+            present: boolean;
+            reason: string;
+        };
         BulkReviewDto: {
             /** @enum {string} */
             decision: "APPROVED" | "REJECTED";
@@ -2770,6 +2858,12 @@ export interface components {
             /** Format: uuid */
             roomId: string;
         };
+        DeviceServerResponse: {
+            /** @description Base URL for provisioning, e.g. http://192.168.1.20:3000. */
+            apiUrl: string;
+            mqttHost: string;
+            mqttPort: number;
+        };
         UpdateDeviceConfigDto: {
             /** @enum {string} */
             displayMode?: "STANDARD" | "MINIMAL";
@@ -2801,6 +2895,21 @@ export interface components {
             sentAt: string | null;
             /** Format: date-time */
             ackedAt: string | null;
+        };
+        ClassroomDeviceResponse: {
+            id: string;
+            serialNumber: string;
+            roomName: string | null;
+            /** @description Last state reported by the device (Fig. 12), e.g. BROADCASTING, SAFE_HOLD. */
+            state: string;
+            /** @description Reported within the institution's offline limit. */
+            online: boolean;
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            firmwareVersion: string | null;
+            /** @description NTP, RTC or NONE; without trusted time the device stays in Safe Hold. */
+            timeSource: string | null;
+            openAlerts: ("SAFE_HOLD" | "DEVICE_OFFLINE" | "OTA_FAILED")[];
         };
         NotificationResponse: {
             id: string;
@@ -5009,6 +5118,34 @@ export interface operations {
             };
         };
     };
+    AttendanceController_mark: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Record `version` */
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordDetailResponse"];
+                };
+            };
+        };
+    };
     AttendanceController_bulk: {
         parameters: {
             query?: never;
@@ -5186,6 +5323,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceResponse"];
+                };
+            };
+        };
+    };
+    DevicesController_serverAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceServerResponse"];
                 };
             };
         };
@@ -5416,6 +5572,47 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeviceAlertResponse"];
                 };
+            };
+        };
+    };
+    ClassroomDeviceController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassroomDeviceResponse"];
+                };
+            };
+        };
+    };
+    ClassroomDeviceController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                command: "resync" | "reboot" | "identify";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

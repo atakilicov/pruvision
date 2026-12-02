@@ -46,6 +46,21 @@ static bool read_into(nvs_handle_t nvs, const char *key, char *out, size_t size)
     return nvs_get_str(nvs, key, out, &len) == ESP_OK;
 }
 
+bool identity_device_id(char *out, size_t size)
+{
+    out[0] = '\0';
+    nvs_handle_t nvs;
+    if (nvs_open(NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+        return false;
+    }
+    bool ok = read_into(nvs, "device_id", out, size);
+    nvs_close(nvs);
+    if (!ok) {
+        out[0] = '\0';
+    }
+    return ok;
+}
+
 bool identity_load(identity_t *out)
 {
     memset(out, 0, sizeof(*out));

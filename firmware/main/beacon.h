@@ -2,13 +2,13 @@
 
 // BLE broadcast of the current window token (sdd/device-protocol.md §3.2).
 //
-// The on-air encoding is still open (WP3), so this sends both candidates and
-// the phone scans decide:
-//   advertising data: flags, a 128-bit service UUID equal to the 16-byte token
-//                     (rotating UUID), local name "PV"
-//   scan response:    service data under the fixed PRUVISION 128-bit UUID,
-//                     carrying the first 8 bytes of the token
+//   advertising data: the fixed PRUVISION 128-bit UUID and manufacturer data
+//                     (company 0xFFFF) with the first 8 token bytes; 30 bytes,
+//                     everything a passive scan (iOS in the background) needs
+//   scan response:    the whole token as a 128-bit UUID, local name "PV"
 //
+// Every token goes out from a new non-resolvable private address, so iOS,
+// which coalesces a known peripheral in the background, reports each window.
 // UUID text form is the token hex as 8-4-4-4-12; on air the bytes are reversed
 // because BLE sends UUIDs little-endian.
 

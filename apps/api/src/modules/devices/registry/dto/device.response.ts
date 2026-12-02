@@ -124,3 +124,41 @@ export class DeviceResponse {
     };
   }
 }
+
+/** Where a Physical Master reaches this server; the panel sends it over USB. */
+export class DeviceServerResponse {
+  /** Base URL for provisioning, e.g. http://192.168.1.20:3000. */
+  apiUrl: string;
+  mqttHost: string;
+  mqttPort: number;
+}
+
+/** I10: what the instructor of a session sees of the device in its room. */
+export class ClassroomDeviceResponse {
+  id: string;
+  serialNumber: string;
+  roomName: string | null;
+  /** Last state reported by the device (Fig. 12), e.g. BROADCASTING, SAFE_HOLD. */
+  state: string;
+  /** Reported within the institution's offline limit. */
+  online: boolean;
+  lastSeenAt: Date | null;
+  firmwareVersion: string | null;
+  /** NTP, RTC or NONE; without trusted time the device stays in Safe Hold. */
+  timeSource: string | null;
+  openAlerts: ('DEVICE_OFFLINE' | 'SAFE_HOLD' | 'OTA_FAILED')[];
+
+  static from({ device, roomName, online }: DeviceView): ClassroomDeviceResponse {
+    return {
+      id: device.id,
+      serialNumber: device.serialNumber,
+      roomName,
+      state: device.state,
+      online,
+      lastSeenAt: device.lastSeenAt,
+      firmwareVersion: device.firmwareVersion,
+      timeSource: device.timeSource,
+      openAlerts: device.alerts.map((a) => a.type),
+    };
+  }
+}

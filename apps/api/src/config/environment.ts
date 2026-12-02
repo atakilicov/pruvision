@@ -109,7 +109,10 @@ export class Environment {
   @IsString()
   MQTT_PASSWORD?: string;
 
-  /** Broker address handed to devices after provisioning. */
+  /**
+   * Broker address handed to devices after provisioning. localhost (development)
+   * means this machine's current LAN address (DeviceServerAddress).
+   */
   @IsString()
   MQTT_PUBLIC_HOST = 'localhost';
 
@@ -139,7 +142,10 @@ export class Environment {
   @Length(44, 44)
   DATA_ENCRYPTION_KEY: string;
 
-  /** Public base URL of this API; firmware download links point here (UC-18). */
+  /**
+   * Public base URL of this API; firmware download links point here (UC-18).
+   * Physical Masters get it with localhost replaced by the LAN address.
+   */
   @IsUrl({ require_tld: false })
   API_PUBLIC_URL = 'http://localhost:3000';
 

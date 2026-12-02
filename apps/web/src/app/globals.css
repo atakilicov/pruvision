@@ -44,6 +44,10 @@
   --room-top: #fbfaf8;
   --room-mid: #f0eeeb;
   --room-low: #e2dfdb;
+  /* The dark room's texture (grid lines, a cool light from above, grain); none here. */
+  --room-grid: transparent;
+  --room-glow: transparent;
+  --room-grain: none;
 
   /* Glass: translucent fill, blur, a bright inner rim and a soft wide shadow. */
   --glass: rgba(255, 255, 255, 0.6);
@@ -95,6 +99,11 @@
     --room-top: #2b2b2e;
     --room-mid: #1c1c1e;
     --room-low: #111113;
+    /* Barely there: a technical grid for the glass to blur, one cool light, and
+       grain (SVG fractal noise at about 3 %) so the gradients do not band. */
+    --room-grid: rgba(255, 255, 255, 0.055);
+    --room-glow: rgba(140, 160, 190, 0.12);
+    --room-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
 
     --glass: rgba(48, 48, 52, 0.56);
     --glass-thick: rgba(54, 54, 58, 0.72);
@@ -134,9 +143,13 @@
   padding: 0;
 }
 
+/* Only the root is painted: a background on body would cover the room drawn
+   behind it (body::before and ::after sit at z-index -1). */
+html {
+  background: var(--room-mid);
+}
 html,
 body {
-  background: var(--room-mid);
   color: var(--label);
   font-family: var(--font);
   font-size: 14px;
@@ -145,14 +158,27 @@ body {
 }
 
 /* The room stays put while the page scrolls: lighter above, a floor below. */
-body::before {
+body::before,
+body::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
+  pointer-events: none;
+}
+body::before {
   background:
+    var(--room-grain),
+    radial-gradient(60% 45% at 50% 0%, var(--room-glow), transparent),
     radial-gradient(120% 70% at 50% 0%, var(--room-top) 0%, transparent 70%),
     linear-gradient(var(--room-mid) 55%, var(--room-low));
+}
+/* The grid, fading out towards the edges and the floor. */
+body::after {
+  background:
+    linear-gradient(var(--room-grid) 1px, transparent 1px) 50% 0 / 56px 56px,
+    linear-gradient(90deg, var(--room-grid) 1px, transparent 1px) 50% 0 / 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 20%, transparent 80%);
 }
 
 a {

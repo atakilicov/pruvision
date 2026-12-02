@@ -81,6 +81,17 @@ Duvar yerine masada durması için. Ayağın üstündeki iki çıkıntı, arka k
 - **Destek:** ön kapakta yalnızca içeride (ekran plakasının altı); arka kapak desteksiz basılır.
 - **Doluluk:** %20–30, 3 duvar (perimeter). Vida ayaklarının etrafı sağlam olsun.
 
+## Mini sürüm (48 × 48 × 21 mm)
+
+`pruvision_enclosure_mini.scad` ana modeli içeri alır ve yalnızca farklı parametreleri üzerine yazar (60 mm'lik sürüm değişmez). Aynı ekran; ışık yarığı ve LED'ler yok; yalnızca duvar askısı, masa ayağı yok.
+
+- 48 mm, ekranın sığdığı en küçük ölçü: yuvarlak kart (37 mm) + alttaki pin çıkıntısı 42 mm, iç genişlik 43,2 mm. 46 mm'de sığmaz.
+- Ekranın yanında yer kalmadığı için **ESP32 ve tuş pertinaksın arka yüzünde** (`esp_side`, `button_side = "back"`); USB-C ve tuş deliği yine alt duvarda.
+- Pertinaks **42 × 42 mm**, köşeler 3 mm yarıçap; vida delikleri (Ø2,8) üstte ±18 / +18, altta ±18,5 / −12.
+- Vida **M2 × 10 mm**; askı vidaları 26 mm arayla.
+- Customizer parametre setleri bu sürüm için kullanılamaz: değerleri aralıklara sıkıştırıyor (48 → 50) ve liste parametrelerini (`boss_points`) uygulamıyor.
+- Baskı: `print/PRUVISION_mini_on_kapak.stl` (**yüzü tablada**, basamak olmadığı için desteksiz), `print/PRUVISION_mini_arka_kapak.stl` (sırtı tablada, desteksiz). Çakışma testi (`intersection` ile kapak × içteki parçalar) iki kapakta da sıfır hacim verdi.
+
 ## Baskıya göndermek
 
 1. Önce `stl/fit_test.stl`'yi bas (birkaç gram, ~20 dk; yüzü tablada, desteksiz). Ekranı penceresine bastır: cam halkaya oturmalı, pencere camdan taşmamalı. Olmuyorsa `glass_d` / `window_d`'yi düzelt, `make enclosure` çalıştır.

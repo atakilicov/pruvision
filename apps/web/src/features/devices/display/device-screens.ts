@@ -21,6 +21,10 @@ const STRINGS = {
   safeTitle: ['Attendance on hold', 'Yoklama alınamıyor'],
   safeHint: ['Tell the instructor', 'Eğitmene bildirin'],
   pairLabel: ['Pairing code', 'Eşleştirme kodu'],
+  wifi: ['Connecting to Wi-Fi', "Wi-Fi'ye bağlanıyor"],
+  noWifi: ['No Wi-Fi', 'Wi-Fi yok'],
+  retrying: ['Retrying…', 'Yeniden deneniyor…'],
+  setUpUsb: ['Set up in the panel', 'Panelden ayarlayın'],
 } as const;
 
 type Lang = 0 | 1;
@@ -60,6 +64,54 @@ export function pairingScreen({
   };
 }
 
+/**
+ * Screens 02a–02c and 06a as the device reports them over USB: joining its
+ * network, failing to (retrying, or none set yet), then reaching the server.
+ */
+export function networkScreen({
+  ssid,
+  connected,
+  problem,
+  serial,
+  lang = 0,
+}: {
+  ssid: string | null;
+  connected: boolean;
+  problem: string | null;
+  serial: string;
+  lang?: Lang;
+}): DisplayScreen {
+  if (connected)
+    return { face: busy('cloud', say('connecting', lang)), text: 'Display: connecting to the server.' };
+  if (!ssid || problem === 'NO_NETWORK') {
+    return {
+      face: {
+        template: 'symbol',
+        ring: { kind: 'full', tone: 'orange' },
+        disc: { tone: 'orange', glyph: { icon: 'wifi-slash', weight: 'bold', tone: 'white' } },
+        title: say('noWifi', lang),
+        sub: say('setUpUsb', lang),
+        caption: serial,
+      },
+      text: 'Display: no Wi-Fi, set it up in the panel.',
+    };
+  }
+  if (problem) {
+    return {
+      face: {
+        template: 'symbol',
+        ring: { kind: 'spinner', tone: 'orange' },
+        disc: { tone: 'orange', glyph: { icon: 'wifi-slash', weight: 'bold', tone: 'white' } },
+        title: say('noWifi', lang),
+        sub: say('retrying', lang),
+        caption: ssid,
+      },
+      text: `Display: no Wi-Fi, retrying ${ssid}.`,
+    };
+  }
+  return { face: busy('wifi-high', say('wifi', lang)), text: `Display: connecting to ${ssid}.` };
+}
+
 export interface DeviceDisplayInput {
   device: Device;
   now: Date;
@@ -81,7 +133,13 @@ export function deviceScreen(input: DeviceDisplayInput): DisplayScreen {
   };
 }
 
-function stateScreen({ device, now, sessions: all = [], live, instructor }: DeviceDisplayInput): DisplayScreen {
+function stateScreen({
+  device,
+  now,
+  sessions: all = [],
+  live,
+  instructor,
+}: DeviceDisplayInput): DisplayScreen {
   const lang: Lang = device.config?.locale === 'TR' ? 1 : 0;
   const room = device.roomName ?? undefined;
   const at = now.getTime();
@@ -192,7 +250,10 @@ function stateScreen({ device, now, sessions: all = [], live, instructor }: Devi
         text: 'Display: Safe Hold, attendance on hold; it asks students to tell the instructor.',
       };
     case 'CONFIG_SYNC':
-      return { face: busy('calendar-dots', say('scheduleSync', lang)), text: 'Display: loading its schedule.' };
+      return {
+        face: busy('calendar-dots', say('scheduleSync', lang)),
+        text: 'Display: loading its schedule.',
+      };
     case 'PROVISIONING':
     case 'CONNECTING':
       return { face: busy('cloud', say('connecting', lang)), text: 'Display: connecting to the server.' };

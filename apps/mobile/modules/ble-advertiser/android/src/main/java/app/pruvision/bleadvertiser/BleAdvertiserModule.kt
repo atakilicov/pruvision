@@ -34,10 +34,16 @@ class ScanResponseRecord : Record {
   @Field val serviceData: List<ServiceDataRecord> = emptyList()
 }
 
+class ManufacturerDataRecord : Record {
+  @Field val companyId: Int = 0
+  @Field val data: String = ""
+}
+
 class AdvertisingPayload : Record {
   @Field val serviceUuids: List<String> = emptyList()
   @Field val localName: String? = null
   @Field val serviceData: List<ServiceDataRecord> = emptyList()
+  @Field val manufacturerData: ManufacturerDataRecord? = null
   @Field val scanResponse: ScanResponseRecord? = null
 }
 
@@ -114,8 +120,8 @@ class BleAdvertiserModule : Module() {
     val data: AdvertiseData
     val scanResponse: AdvertiseData?
     try {
-      data = buildData(payload.serviceUuids, payload.serviceData)
-      scanResponse = payload.scanResponse?.let { buildData(it.serviceUuids, it.serviceData) }
+      data = buildData(payload.serviceUuids, payload.serviceData, payload.manufacturerData)
+      scanResponse = payload.scanResponse?.let { buildData(it.serviceUuids, it.serviceData, null) }
     } catch (e: IllegalArgumentException) {
       promise.reject("ERR_INVALID_PAYLOAD", e.message, e)
       return
@@ -140,6 +146,11 @@ class BleAdvertiserModule : Module() {
       .setTimeout(0)
       .build()
 
+    val advertiser = adapter?.bluetoothLeAdvertiser
+    if (advertiser == null) {
+      promise.reject("ERR_BLUETOOTH_UNSUPPORTED", "This phone cannot advertise", null)
+      return
+    }
     stopRunning()
     val callback = object : AdvertiseCallback() {
       override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
@@ -152,7 +163,6 @@ class BleAdvertiserModule : Module() {
       }
     }
     running = callback
-    val advertiser = adapter!!.bluetoothLeAdvertiser
     if (scanResponse != null) {
       advertiser.startAdvertising(settings, data, scanResponse, callback)
     } else {
@@ -169,12 +179,17 @@ class BleAdvertiserModule : Module() {
     }
   }
 
-  private fun buildData(serviceUuids: List<String>, serviceData: List<ServiceDataRecord>): AdvertiseData {
+  private fun buildData(
+    serviceUuids: List<String>,
+    serviceData: List<ServiceDataRecord>,
+    manufacturerData: ManufacturerDataRecord?,
+  ): AdvertiseData {
     val builder = AdvertiseData.Builder()
       .setIncludeDeviceName(false)
       .setIncludeTxPowerLevel(false)
     serviceUuids.forEach { builder.addServiceUuid(ParcelUuid(UUID.fromString(it))) }
     serviceData.forEach { builder.addServiceData(ParcelUuid(UUID.fromString(it.uuid)), hexToBytes(it.data)) }
+    manufacturerData?.let { builder.addManufacturerData(it.companyId, hexToBytes(it.data)) }
     return builder.build()
   }
 

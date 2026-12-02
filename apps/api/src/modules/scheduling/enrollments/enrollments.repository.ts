@@ -45,6 +45,17 @@ export class EnrollmentsRepository {
     return rows.map((r) => r.studentUserId);
   }
 
+  /** Enrolled students per course; courses without any are absent. */
+  async enrolledCounts(courseIds: string[]): Promise<Map<string, number>> {
+    if (courseIds.length === 0) return new Map();
+    const rows = await this.db.client.enrollment.groupBy({
+      by: ['courseId'],
+      where: { courseId: { in: [...new Set(courseIds)] }, status: 'ENROLLED' },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((r) => [r.courseId, r._count._all]));
+  }
+
   find(courseId: string, studentUserId: string): Promise<Enrollment | null> {
     return this.db.client.enrollment.findUnique({
       where: { courseId_studentUserId: { courseId, studentUserId } },

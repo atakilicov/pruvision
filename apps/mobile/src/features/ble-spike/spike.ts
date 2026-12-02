@@ -22,7 +22,7 @@ import {
   tokenToUuid,
   type TokenSighting,
 } from '@/lib/ble/encoding';
-import { requestBlePermissions } from '@/lib/ble/permissions';
+import { scanner, startBle } from '@/lib/ble/manager';
 
 import { LAYOUTS, TEST_TOKENS, type LayoutId, type ScanCase, type SpikePlatform } from './cases';
 import {
@@ -99,7 +99,7 @@ class Spike {
   }
 
   private async boot() {
-    if (!(await requestBlePermissions())) {
+    if (!(await startBle())) {
       throw new Error('Bluetooth permission denied');
     }
     BleManager.onDiscoverPeripheral((p) => this.onPeripheral(p));
@@ -115,7 +115,6 @@ class Spike {
       void this.uploader.flush();
     });
     setInterval(() => void this.uploader.flush(), 3000);
-    await BleManager.start({ showAlert: false });
     this.bleState = await BleManager.checkState();
     this.log('boot', { bleState: this.bleState, collector: collectorUrl() });
     this.emit();
@@ -131,6 +130,8 @@ class Spike {
     this.run = { caseId: scanCase.id, startedAt: Date.now(), observations: [], others: 0, events: [] };
     this.runs.push(this.run);
     this.feed = [];
+    // Evidence capture pauses while a case runs (lib/ble/manager.ts).
+    scanner.claim('spike');
     this.log('caseStart', { caseId: scanCase.id, scanCase });
     if (scanCase.phase === 'foreground') void activateKeepAwakeAsync('spike-scan');
     this.deadline = setTimeout(() => void this.stopCase(), scanCase.minutes * 60_000);
@@ -169,6 +170,7 @@ class Spike {
     this.scanCase = null;
     deactivateKeepAwake('spike-scan');
     await BleManager.stopScan().catch(() => undefined);
+    scanner.release('spike');
     run.endedAt = Date.now();
     const summary = summarize(run);
     this.finished = [summary, ...this.finished.filter((s) => s.caseId !== summary.caseId)];

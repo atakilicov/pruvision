@@ -11,10 +11,16 @@ struct ScanResponseRecord: Record {
   @Field var serviceData: [ServiceDataRecord] = []
 }
 
+struct ManufacturerDataRecord: Record {
+  @Field var companyId: Int = 0
+  @Field var data: String = ""
+}
+
 struct AdvertisingPayload: Record {
   @Field var serviceUuids: [String] = []
   @Field var localName: String?
   @Field var serviceData: [ServiceDataRecord] = []
+  @Field var manufacturerData: ManufacturerDataRecord?
   @Field var scanResponse: ScanResponseRecord?
 }
 
@@ -40,7 +46,7 @@ public class BleAdvertiserModule: Module {
 
     AsyncFunction("start") { (payload: AdvertisingPayload, _: AdvertisingOptions?, promise: Promise) in
       // CoreBluetooth advertises only local names and service UUIDs (CBPeripheralManager.startAdvertising).
-      if !payload.serviceData.isEmpty || payload.scanResponse != nil {
+      if !payload.serviceData.isEmpty || payload.manufacturerData != nil || payload.scanResponse != nil {
         promise.reject("ERR_SERVICE_DATA_UNSUPPORTED", "iOS can advertise only service UUIDs and a local name")
         return
       }

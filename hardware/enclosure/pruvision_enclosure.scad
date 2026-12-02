@@ -129,8 +129,10 @@ screw_head_depth = 2.4; // [1.5:0.1:5]
 /* [Button and wall mount] */
 // Pin hole for the reset/power button (recessed, pressed with a pen)
 button_x = 14;         // [-30:0.5:30]
+// Which side of the perfboard the switch sits on (back when the front is full, e.g. the mini box)
+button_side = "front"; // [front, back]
 button_hole_d = 3;     // [2:0.1:6]
-// Button centre above the perfboard top (right-angle 6 x 6 mm tactile switch)
+// Button centre off the perfboard face it sits on (right-angle 6 x 6 mm tactile switch)
 button_z = 3;          // [1:0.1:8]
 // The hole is a vertical slot this much longer up and down, for switches of other heights
 button_slack = 1;      // [0:0.1:3]
@@ -189,6 +191,7 @@ esp_y0 = -height / 2 + usb_wall + esp_gap;        // USB end of the ESP
 usb_z = esp_side == "back"                         // receptacle centre
     ? pcb_bottom_z - esp_t - usbc_h / 2
     : pcb_top_z + esp_t + usbc_h / 2;
+button_cz = button_side == "back" ? pcb_bottom_z - button_z : pcb_top_z + button_z;
 in_w = width - 2 * wall;
 in_h = height - 2 * wall;
 // Keyholes in the back cover: entry hole, slot the screw slides along, lip it hooks behind.
@@ -359,10 +362,7 @@ module front_cover() {
         // Heat-set insert holes.
         at_bosses() translate([0, 0, pcb_top_z - eps]) cylinder(d = insert_d, h = insert_depth);
         usb_cut();
-        // Button pin hole in the bottom wall: a short vertical slot.
-        translate([button_x, -height / 2 - 1, pcb_top_z + button_z]) rotate([-90, 0, 0])
-            linear_extrude(wall + 2) hull() for (dz = [-button_slack, button_slack])
-                translate([0, dz]) circle(d = button_hole_d);
+        button_cut();
         if (logo)
             translate([logo_x, logo_y, depth]) mark_relief(logo_size, logo_step);
     }
@@ -375,6 +375,13 @@ module usb_cut() {
         linear_extrude(wall) rounded_rect(esp_w + 1.2, usbc_h + 3, 1.5);
     translate([esp_x, -height / 2 - 1, usb_z]) rotate([-90, 0, 0])
         linear_extrude(usb_wall + 2) stadium(usbc_w + 2 * usbc_clear, usbc_h + 2 * usbc_clear);
+}
+
+// Button pin hole in the bottom wall: a short vertical slot. Cut from both covers too.
+module button_cut() {
+    translate([button_x, -height / 2 - 1, button_cz]) rotate([-90, 0, 0])
+        linear_extrude(wall + 2) hull() for (dz = [-button_slack, button_slack])
+            translate([0, dz]) circle(d = button_hole_d);
 }
 
 // ---------------------------------------------------------------- back cover
@@ -396,6 +403,7 @@ module back_cover() {
             translate([0, 0, -1]) cylinder(d = screw_head_d, h = screw_head_depth + 1);
         }
         usb_cut();
+        button_cut();
         // Mark + wordmark, mirrored so they read from behind.
         if (back_logo)
             translate([0, back_logo_y, -1]) linear_extrude(back_logo_depth + 1) mirror([1, 0]) pv_lockup(back_logo_h);
@@ -445,7 +453,8 @@ module components() {
         color("orange") translate([p[0], p[1], pcb_top_z + 0.8])
             cube([5, 5, 1.6], center = true);
     // Right-angle tactile switch at the bottom edge, its plunger at the board edge.
-    translate([button_x, -pcb_h / 2, pcb_top_z]) {
+    translate([button_x, -pcb_h / 2, button_side == "back" ? pcb_bottom_z : pcb_top_z])
+        mirror([0, 0, button_side == "back" ? 1 : 0]) {
         color("black") translate([-3, 1.5, 0]) cube([6, 6, button_z + 1.75]);
         color("red") translate([0, 0, button_z]) rotate([-90, 0, 0]) cylinder(d = 3.5, h = 1.5 + eps);
     }

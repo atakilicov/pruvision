@@ -549,4 +549,79 @@ describe('Attendance API (e2e, UC-03–UC-05, UC-09, SCN-01–SCN-05)', () => {
       }),
     ).toBe(0);
   });
+
+  it('lets the instructor mark students by hand during and after the lecture (I09)', async () => {
+    const { people, as, sessionId, ble, submit, command, records, tid } =
+      await scenario();
+    await command('start', '05:55');
+    await drain();
+    const mark = (
+      recordId: string,
+      present: boolean,
+      auth = as.kaya,
+      reason = present ? 'Present, phone battery empty' : 'Left after the break',
+    ) =>
+      http()
+        .post(`/api/v1/records/${recordId}/marks`)
+        .set(auth)
+        .send({ present, reason });
+    let now = await records();
+    const elif = now.get(people.elif.id)!.recordId as string;
+    const can = now.get(people.can.id)!.recordId as string;
+    const mert = now.get(people.mert.id)!.recordId as string;
+
+    // In class, before any evidence: Can has no phone, Mert is not there.
+    expect((await mark(can, true).expect(200)).body).toMatchObject({
+      status: 'MANUALLY_APPROVED',
+      reviews: [{ decision: 'APPROVED', reason: 'Present, phone battery empty' }],
+    });
+    await mark(mert, false).expect(200);
+    await mark(mert, true, as.aydin).expect(403);
+
+    // Elif's phone checks in every window, but she left early.
+    for (const [w, at] of [
+      [1, '06:05'],
+      [2, '06:12'],
+      [3, '06:22'],
+    ] as const) {
+      clock.set(utc(at));
+      await submit(as.elif, [
+        { sessionId, identifier: await ble(w), observedAt: utc(at) },
+      ]);
+    }
+    await command('end', '06:40');
+    await drain();
+    now = await records();
+    expect(now.get(people.elif.id)?.status).toBe('VERIFIED');
+    expect(now.get(people.can.id)?.status).toBe('MANUALLY_APPROVED');
+    expect(now.get(people.mert.id)?.status).toBe('REJECTED');
+
+    await mark(elif, false).expect(200);
+    expect((await mark(elif, false).expect(409)).body.code).toBe(
+      'RECORD_ALREADY_MARKED',
+    );
+    // Late evidence does not overturn the instructor.
+    clock.set(utc('06:45'));
+    await submit(as.mert, [
+      { sessionId, identifier: await ble(4), observedAt: utc('06:31') },
+    ]);
+    await drain();
+    now = await records();
+    expect(now.get(people.elif.id)?.status).toBe('REJECTED');
+    expect(now.get(people.mert.id)?.status).toBe('REJECTED');
+
+    // A stale version is refused; every change is audited.
+    const stale = now.get(people.can.id)!.version as number;
+    await http()
+      .post(`/api/v1/records/${can}/marks`)
+      .set(as.kaya)
+      .set('If-Match', `"${stale - 1}"`)
+      .send({ present: false, reason: 'Wrong student' })
+      .expect(412);
+    expect(
+      await t.prisma.auditEntry.count({
+        where: { institutionId: tid, action: 'ATTENDANCE_MARKED' },
+      }),
+    ).toBe(3);
+  });
 });

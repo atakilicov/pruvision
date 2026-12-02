@@ -4,6 +4,7 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -18,6 +19,17 @@ export class ReviewDto {
   decision: 'APPROVED' | 'REJECTED';
 
   /** Mandatory (FR-11), e.g. "Present, phone battery empty – confirmed in class". */
+  @IsString()
+  @Length(3, 500)
+  reason: string;
+}
+
+/** I09: the instructor's own call, e.g. "Present, phone left at home". */
+export class MarkDto {
+  /** True: present (MANUALLY_APPROVED); false: absent (REJECTED). */
+  @IsBoolean()
+  present: boolean;
+
   @IsString()
   @Length(3, 500)
   reason: string;

@@ -461,6 +461,99 @@ describe('Physical Masters (e2e, UC-14, UC-15, SCN-07, SCN-08)', () => {
       .expect(403);
   });
 
+  it("lets a session's instructor reach the device in its room (I10)", async () => {
+    const { as, tid, kaya, roomB204, roomA110 } = await setUp();
+    const { device } = await provision(as, roomB204.id);
+    const aydin = await fx.user({
+      memberships: [{ institutionId: tid, roles: ['INSTRUCTOR'] }],
+    });
+    const asAydin = {
+      Authorization: `Bearer ${await t.token({ sub: aydin.id, tid, roles: ['INSTRUCTOR'] })}`,
+    };
+    const term = (
+      await http()
+        .post('/api/v1/terms')
+        .set(as.admin)
+        .send({ name: 'Fall', startsOn: '2026-11-09', endsOn: '2026-11-10' })
+        .expect(201)
+    ).body;
+    const course = (
+      await http()
+        .post('/api/v1/courses')
+        .set(as.admin)
+        .send({ termId: term.id, code: 'COMP4902', title: 'GP' })
+        .expect(201)
+    ).body;
+    await http()
+      .put(`/api/v1/courses/${course.id}/instructors`)
+      .set(as.admin)
+      .send({ userIds: [kaya.id] })
+      .expect(200);
+    await http()
+      .post(`/api/v1/courses/${course.id}/timetable-slots`)
+      .set(as.admin)
+      .send({
+        dayOfWeek: 1,
+        startTime: '09:00',
+        endTime: '09:40',
+        roomId: roomB204.id,
+        instructorUserId: kaya.id,
+        masterType: 'PHYSICAL',
+      })
+      .expect(201);
+    const session = await t.prisma.attendanceSession.findFirstOrThrow({
+      where: { courseId: course.id },
+    });
+    const path = `/api/v1/sessions/${session.id}/device`;
+
+    const seen = await http().get(path).set(as.kaya).expect(200);
+    expect(seen.body).toMatchObject({
+      id: device.id,
+      roomName: 'B-204',
+      online: false,
+    });
+    expect(seen.body.certificate).toBeUndefined();
+    // Silent device: only a resync may wait at the broker.
+    expect(
+      (await http().post(`${path}/commands/identify`).set(as.kaya).expect(409))
+        .body.code,
+    ).toBe('DEVICE_NOT_REPORTING');
+    await http().post(`${path}/commands/resync`).set(as.kaya).expect(202);
+
+    await telemetry().handleStatus(device.id, { state: 'SAFE_HOLD' });
+    expect((await http().get(path).set(as.kaya).expect(200)).body).toMatchObject(
+      { online: true, state: 'SAFE_HOLD' },
+    );
+    const { commandId } = (
+      await http().post(`${path}/commands/reboot`).set(as.kaya).expect(202)
+    ).body;
+    expect(channel.commands.at(-1)).toEqual({
+      deviceId: device.id,
+      command: { cmdId: commandId, type: 'REBOOT' },
+    });
+    expect(
+      await t.prisma.auditEntry.findFirst({
+        where: {
+          institutionId: tid,
+          action: 'DEVICE_REBOOT_REQUESTED',
+          actorId: kaya.id,
+        },
+      }),
+    ).not.toBeNull();
+    await http().post(`${path}/commands/format`).set(as.kaya).expect(404);
+
+    // Other instructors and other rooms.
+    await http().get(path).set(asAydin).expect(403);
+    await http()
+      .patch(`/api/v1/sessions/${session.id}`)
+      .set(as.kaya)
+      .send({ roomId: roomA110.id })
+      .expect(200);
+    expect((await http().get(path).set(as.kaya).expect(404)).body.code).toBe(
+      'NO_DEVICE_IN_ROOM',
+    );
+  });
+
   it('asks a reporting device to identify itself (UC-14, UC-15)', async () => {
     const { as, tid, roomB204 } = await setUp();
     const { device } = await provision(as, roomB204.id);

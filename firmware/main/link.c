@@ -5,6 +5,7 @@
 #include <string.h>
 #include "esp_log.h"
 #include "mqtt_client.h"
+#include "settings.h"
 
 static const char *TAG = "link";
 
@@ -127,7 +128,9 @@ esp_err_t link_start(const identity_t *identity, const link_handlers_t *h)
     full_topic("status", will_topic, sizeof(will_topic));
 
     static char uri[96];
-    snprintf(uri, sizeof(uri), "mqtts://%s:%d", identity->mqtt_host, identity->mqtt_port);
+    // A broker address set over USB (the server moved) replaces the one from the claim.
+    const char *host = settings_get()->mqtt_host[0] ? settings_get()->mqtt_host : identity->mqtt_host;
+    snprintf(uri, sizeof(uri), "mqtts://%s:%d", host, identity->mqtt_port);
     static char client_id[40];
     strlcpy(client_id, identity->device_id, sizeof(client_id));
 

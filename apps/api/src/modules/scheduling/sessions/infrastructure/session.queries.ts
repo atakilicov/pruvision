@@ -202,7 +202,7 @@ export class SessionQueries {
     return row?.identifierSecret ?? null;
   }
 
-  /** Other non-cancelled sessions in the room that overlap [startsAt, endsAt). */
+  /** Other sessions in the room that overlap [startsAt, endsAt) and still need it. */
   roomConflicts(
     institutionId: string,
     roomId: string,
@@ -215,7 +215,7 @@ export class SessionQueries {
         institutionId,
         roomId,
         id: { not: excludeId },
-        state: { not: 'CANCELLED' },
+        state: { notIn: ['CANCELLED', 'ENDED'] },
         startsAt: { lt: endsAt },
         endsAt: { gt: startsAt },
       },
