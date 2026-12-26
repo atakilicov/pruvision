@@ -4,6 +4,7 @@ export * from './events.js';
 export {
   AttendanceStatistics,
   type RecordOutcome,
+  type SessionOutcome,
   type StatusCounts,
 } from './statistics/attendance-statistics.js';
 export {

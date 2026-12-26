@@ -66,6 +66,7 @@ export function commandsFor(user: CurrentUser, scope: Scope): Command[] {
     goTo('Exports', '/reports/exports', 'csv pdf download'),
     goTo('Retention', '/reports/retention', 'kvkk delete anonymise'),
     goTo('Audit log', '/reports/audit', 'history changes'),
+    goTo('Student information system', '/imports/sis', 'sis edumetrics obs sync integration'),
     { label: 'Register device', href: '/devices/new', group: 'Actions', keywords: 'physical master pair add' },
     { label: 'New import', href: '/imports', group: 'Actions', keywords: 'upload csv data' },
   ];

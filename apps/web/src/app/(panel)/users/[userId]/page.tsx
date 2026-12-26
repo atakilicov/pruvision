@@ -11,7 +11,7 @@ import {
   Rows,
   Status,
 } from '@/components/ui/primitives';
-import { activate, deactivate, resetPhone, setRoles } from '@/features/users/member-actions';
+import { activate, deactivate, resetPhone, sendInvitation, setRoles } from '@/features/users/member-actions';
 import { getUser } from '@/features/users/queries';
 import { RolesForm } from '@/features/users/roles-form';
 import { formatSince } from '@/lib/format';
@@ -105,7 +105,17 @@ export default async function UserPage({ params }: PageProps<'/users/[userId]'>)
           </Card>
         )}
       </Grid>
-      {user.status === 'INVITED' && <Badge tone="gray">Waiting for the invitation to be accepted</Badge>}
+      {user.status === 'INVITED' && (
+        <p style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+          <Badge tone="gray">Waiting for the invitation to be accepted</Badge>
+          <ActionButton
+            action={sendInvitation.bind(null, userId)}
+            label="Send invitation"
+            pendingLabel="Sending…"
+            title="E-mails a new link to set a password"
+          />
+        </p>
+      )}
     </>
   );
 }

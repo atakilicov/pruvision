@@ -21,6 +21,8 @@ export interface SessionContext {
   courseId: string;
   roomId: string;
   state: SessionState;
+  startsAt: Date;
+  endsAt: Date;
   masterType: MasterType;
   additionalEvidenceEnabled: boolean;
   /** Policy snapshot; null before the start. */
@@ -37,6 +39,12 @@ export interface SessionSummary {
   startsAt: Date;
   endsAt: Date;
   state: SessionState;
+}
+
+/** A session as it is reported to another system. */
+export interface SessionReport extends SessionSummary {
+  masterType: MasterType;
+  roomName: string;
 }
 
 export interface RoomSummary {
@@ -106,6 +114,8 @@ export class SchedulingFacade {
       courseId: view.courseId,
       roomId: view.roomId,
       state: view.state,
+      startsAt: view.startsAt,
+      endsAt: view.endsAt,
       masterType: view.masterType,
       additionalEvidenceEnabled: view.additionalEvidenceEnabled,
       requiredCount: view.policyRequiredCount,
@@ -156,6 +166,23 @@ export class SchedulingFacade {
       ...new Set(ids),
     ]);
     return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  async sessionReport(
+    institutionId: string,
+    sessionId: string,
+  ): Promise<SessionReport | null> {
+    const view = await this.sessions.findById(institutionId, sessionId);
+    if (!view) return null;
+    return {
+      id: view.id,
+      courseId: view.courseId,
+      startsAt: view.startsAt,
+      endsAt: view.endsAt,
+      state: view.state,
+      masterType: view.masterType,
+      roomName: view.room.name,
+    };
   }
 
   async roomSummaries(

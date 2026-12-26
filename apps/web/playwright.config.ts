@@ -51,6 +51,9 @@ export default defineConfig({
         // answer real devices. Device status is simulated in the database (e2e/support.ts).
         MQTT_URL: '',
         RETENTION_MS: '0',
+        // The SIS page is driven by hand in e2e/sis.spec.ts; no daily run, no background pushes.
+        SIS_SYNC_MS: '0',
+        SIS_PUSH_MS: '0',
         // Kept between runs, like the database that refers to the files.
         FILES_DIR: resolve(apiDir, 'var/e2e-files'),
       },

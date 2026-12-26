@@ -18,6 +18,7 @@ import { NotificationsModule } from './modules/notifications/index.js';
 import { ReportingModule } from './modules/reporting/index.js';
 import { ImportModule } from './modules/import/index.js';
 import { PlatformModule } from './modules/platform/index.js';
+import { SisModule } from './modules/sis/index.js';
 import { PolicyModule } from './modules/policy/index.js';
 import { SchedulingModule } from './modules/scheduling/index.js';
 import { JwtAuthGuard } from './shared/auth/jwt-auth.guard.js';
@@ -81,6 +82,7 @@ import { SharedModule } from './shared/shared.module.js';
     ReportingModule,
     ImportModule,
     PlatformModule,
+    SisModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },

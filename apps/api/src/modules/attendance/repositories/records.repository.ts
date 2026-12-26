@@ -183,6 +183,24 @@ export class RecordsRepository {
     });
   }
 
+  /** SIS push: the session's records with the time of their last review. */
+  findWithLastReview(institutionId: string, sessionId: string) {
+    return this.db.client.attendanceRecord.findMany({
+      where: { institutionId, sessionId },
+      select: {
+        studentUserId: true,
+        status: true,
+        evaluatedAt: true,
+        anonymisedAt: true,
+        reviews: {
+          select: { decidedAt: true },
+          orderBy: { decidedAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+  }
+
   /** Reporting: records per course and status, anonymised ones included. */
   countsByCourse(institutionId: string, courseIds: string[]) {
     return this.db.client.attendanceRecord.groupBy({

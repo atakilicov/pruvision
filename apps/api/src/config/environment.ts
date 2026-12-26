@@ -83,6 +83,18 @@ export class Environment {
   @Min(0)
   RETENTION_MS = 86_400_000;
 
+  /** How often due SIS synchronisations are started (sdd/sis-integration.md §7); 0 disables it (tests). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  SIS_SYNC_MS = 300_000;
+
+  /** How often changed sessions are pushed to the SIS (§6); 0 disables it (tests). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  SIS_PUSH_MS = 15_000;
+
   /** Uploaded imports and finished exports (a volume on the server in Turkey, NFR-L2). */
   @IsString()
   FILES_DIR = 'var/files';

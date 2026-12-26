@@ -14,6 +14,7 @@ import { RoomsController } from './rooms/rooms.controller.js';
 import { RoomsRepository } from './rooms/rooms.repository.js';
 import { RoomsService } from './rooms/rooms.service.js';
 import { CatalogImport } from './imports/catalog-import.js';
+import { CatalogSync } from './imports/catalog-sync.js';
 import { SchedulingFacade } from './scheduling-facade.js';
 import { SessionPrismaRepository } from './sessions/infrastructure/session.prisma-repository.js';
 import { SessionQueries } from './sessions/infrastructure/session.queries.js';
@@ -62,7 +63,8 @@ import { TimetableService } from './timetable/timetable.service.js';
     { provide: SessionRepository, useClass: SessionPrismaRepository },
     SchedulingFacade,
     CatalogImport,
+    CatalogSync,
   ],
-  exports: [SchedulingFacade, CatalogImport],
+  exports: [SchedulingFacade, CatalogImport, CatalogSync],
 })
 export class SchedulingModule {}

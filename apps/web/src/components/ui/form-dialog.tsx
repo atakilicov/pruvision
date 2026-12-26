@@ -11,7 +11,17 @@ import { useFormAction } from './use-form-action';
 export interface FieldSpec {
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'number' | 'date' | 'time' | 'select' | 'checkboxes' | 'textarea' | 'file';
+  type?:
+    | 'text'
+    | 'email'
+    | 'password'
+    | 'number'
+    | 'date'
+    | 'time'
+    | 'select'
+    | 'checkboxes'
+    | 'textarea'
+    | 'file';
   hint?: string;
   placeholder?: string;
   options?: { value: string; label: string }[];

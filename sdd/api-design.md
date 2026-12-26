@@ -185,7 +185,7 @@ The RAD models are analysis models; the following refinements are made for the d
 | `AttendanceMaster` (abstract) → `PhysicalMaster`, `MobileMaster` | `AttendanceSession.masterType { PHYSICAL, MOBILE }`; `PhysicalMaster` is an entity in `devices`; Mobile Master is the session's `operatorMembershipId` + bound phone, **not** a stored entity | Both still share one evaluation path (RAD decision iv); only the physical device needs its own lifecycle (Fig. 12). |
 | `VerificationWindow.beaconMinor : Integer` | `windowIndex` + session-level `identifierSecret`; broadcast token derived per window (`[AD-10]`) | NFR-S1: identifiers must not be predictable or reusable; a stored 16-bit number is neither. |
 | `AttendancePolicy` linked to session as snapshot | `PolicyVersion` in `policy`; the snapshot is copied **by value** into `AttendanceSession.policySnapshot` at start | RAD decision (iii): later changes never alter past results. |
-| `DataImportJob` for SIS data | `sis` module: `SisConnection`, `SisSyncRun`, `SisLink`; the file/JSON import stays add-only | A sync must also withdraw students and replace instructors, which an import never does (§7.6). Scope extension beyond RAD §1; see `sdd/sis-integration.md`. |
+| `DataImportJob` for SIS data | `sis` module: `SisConnection`, `SisSyncRun`, `SisSectionLink`, `SisEnrolment`; the file/JSON import stays add-only | A sync must also withdraw students and replace instructors, which an import never does (§7.6). Scope extension beyond RAD §1; see `sdd/sis-integration.md`. |
 | Fig. 11: only `REVIEW_REQUIRED` gets a manual decision | Adds a **manual mark** (`POST /records/{id}/marks`, I09): from any status after the start, the instructor sets `MANUALLY_APPROVED` (present) or `REJECTED` (absent) with a reason; evaluations never change it afterwards | Instructor feedback (2 Dec 2026): a student present without a working phone, or a phone in class without its student, must be correctable during the lecture, not only after the review queue. Audited as `ATTENDANCE_MARKED`; the rule engine itself still never decides "absent" (NFR-R1). |
 | UC-07: room and mode change only before the start | Also while `ACTIVE`/`PAUSED`: the lecture moves to another room, or the instructor's phone takes over from a failing Physical Master (and back). Windows and tokens stay; the phone switching to `MOBILE` becomes the operator | Instructor feedback (2 Dec 2026); interruption handling (RAD differentiation). |
 | UC-15 is admin-only | `GET /sessions/{id}/device` + `POST /sessions/{id}/device/commands/{resync|identify|reboot}` for the session's instructor (I10) | The instructor stands next to the device; waiting for an admin loses the lecture. Only for a session not yet over, only the device in its room. |
@@ -425,7 +425,7 @@ Outbound calls to the SIS are specified in `sdd/sis-integration.md`. The admin e
 
 | Method | Path | Roles | Purpose | UC / Screen |
 |---|---|---|---|---|
-| GET · PUT | `/integrations/sis` | A | Connection: provider, base URL, API key (write-only; only its prefix is returned), student e-mail template, sync hour, enabled. | UC-13 · W06 |
+| GET · PUT | `/integrations/sis` | A | Connection: provider, base URL, API key (write-only; only its prefix is returned; required again when the address changes), student e-mail template, sync hour, `enabled`, `inviteNewMembers`. `GET` also carries push counts and the last run. | UC-13 · W06 |
 | POST | `/integrations/sis/test` | A | Calls the SIS `GET /terms`; returns its terms or the error code. | UC-13 · W06 |
 | GET · PUT | `/integrations/sis/terms` | A | SIS terms with their links to PRUVISION terms. | UC-13 · W06 |
 | POST | `/integrations/sis/sync` | A | Start a run (`202`); `409 SYNC_RUNNING` if one is active. | UC-13 · W06 |
@@ -433,8 +433,13 @@ Outbound calls to the SIS are specified in `sdd/sis-integration.md`. The admin e
 | GET | `/integrations/sis/runs` · `/{id}` | A | Run history; one run with counts and issues. | UC-13 · W06 |
 | GET | `/integrations/sis/sections?termId` | A | Section ↔ course links. | UC-13 · W06 |
 | POST | `/integrations/sis/sections/merge` | A | `{ sectionKeys[] }` → one course; only courses without sessions (`409 COURSE_HAS_SESSIONS`). | UC-13 · W06 |
+| POST | `/integrations/sis/sections/assign` | A | `{ sectionKeys[], courseId }` → the sections are taught as an existing course of the linked term (`COURSE_TERM_MISMATCH`, `SIS_TERM_NOT_LINKED`). | UC-13 · W06 |
 | GET | `/integrations/sis/pushes?status=FAILED` | A | Attendance pushes and their last error. | UC-13 · W06 |
 | POST | `/integrations/sis/pushes/{sessionId}/retry` | A | Send again. | UC-13 · W06 |
+
+In identity, `POST /users/{userId}/invitation` (A) sends a new invitation to a member who is still `INVITED` (`409 NOT_INVITED` otherwise). A synchronisation adds people without e-mailing them unless `inviteNewMembers` is on, because student addresses are generated from a template.
+
+Panel page: `/imports/sis` (linked from W05 and the command palette).
 
 ---
 
@@ -652,7 +657,7 @@ Device (Provisioning)                       Backend                       Admin 
 | Event (outbox) | Producer | Consumers |
 |---|---|---|
 | `scheduling.SessionStarted` | scheduling | attendance (create records) |
-| `scheduling.SessionEnded` | scheduling | attendance (evaluate) |
+| `scheduling.SessionEnded` | scheduling | attendance (evaluate); sis (mark push dirty) |
 | `scheduling.SessionChanged`, `scheduling.SessionsGenerated` | scheduling | devices (republish the room schedule) |
 | `scheduling.SessionCancelled`, `scheduling.SessionMoved` | scheduling | notifications (students, instructors); sis (`SessionCancelled` only, if already pushed) |
 | `policy.PolicyChanged` | policy | devices (window plans in schedules) |
@@ -690,7 +695,7 @@ Device (Provisioning)                       Backend                       Admin 
 | platform | `FirmwareRelease`, `FirmwareRollout`, `RolloutTarget`, `PlatformSetting` |
 | audit | `AuditEntry` (application DB role has `INSERT`/`SELECT` only) |
 | notifications | `Notification`, `PushToken` |
-| sis | `SisConnection` (API key sealed with `SecretBox`), `SisTermLink`, `SisLink`, `SisSyncRun`, `SisPush` |
+| sis | `SisConnection` (API key sealed with `SecretBox`), `SisTermLink`, `SisSectionLink`, `SisEnrolment`, `SisSyncRun`, `SisPush` |
 | shared | `OutboxEvent` |
 
 Every tenant table has `institutionId`, which is part of composite indexes and unique keys. Repositories always filter by it (§2.1 rule 2), and e2e tests try cross-tenant access. PostgreSQL RLS can be enabled later as a second barrier.

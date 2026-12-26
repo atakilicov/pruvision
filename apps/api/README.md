@@ -2,15 +2,15 @@
 
 NestJS backend of PRUVISION, the BLE-based, periodic-evidence attendance system. The design is in [`sdd/api-design.md`](../../sdd/api-design.md); requirements come from the RAD (`rad/RAD_22COMP1035.pdf`).
 
-**State: 24 Oct 2026.** Every module of the design is implemented.
+**State: 26 Dec 2026.** Every module of the design is implemented, including the `sis` connection to EduMetrics.
 
 | Metric | Value |
 |---|---|
-| REST operations | 140 |
-| Paths | 113 |
-| Migrations | 7 |
-| Unit tests | 78 |
-| E2E tests | 69 |
+| REST operations | 160 |
+| Paths | 131 |
+| Migrations | 9 |
+| Unit tests | 97 |
+| E2E tests | 84 |
 
 All tests pass. The e2e tests run against a real PostgreSQL.
 
@@ -75,10 +75,12 @@ DATABASE_URL=postgresql://…/pruvision_test pnpm test:e2e
 | `import` | CSV/XLSX upload, proposed column mapping (TR/EN headers), validation against institution data, commit, `skipped-rows.csv`, JSON imports with an `X-Api-Key` (UC-13, SCN-06, NFR-E1) |
 | `platform` | Institutions (create with first admin, rename, suspend, reactivate), platform staff, platform settings, health, fleet, signed firmware releases, OTA roll-outs with signed download links, platform audit log (UC-18, UC-19) |
 | `audit` | Append-only audit log written in the same transaction; `GET /audit-log` and `/platform/audit-log` |
+| `sis` | Connection to a student information system (first: EduMetrics, [`sdd/sis-integration.md`](../../sdd/sis-integration.md)): catalogue synchronisation (courses, instructors, students, enrolments) daily and on demand with a mass-removal guard, section merge/assign, attendance snapshots pushed per session with revision, back-off and manual retry |
 | shared | Outbox + relay, `SecretBox` (AES-GCM), window/QR tokens, auth guards, pagination, problem details, file storage (`FILES_DIR`), CSV writer |
 
 ## Open work
 
+0. `sis`: the catalogue sync ran against the live EduMetrics (MySQL) on 26 Dec 2026, and a real session (`CSE2222-01`, Physical Master, no evidence) was delivered there 30 s after it ended, with both students `UNDER_REVIEW`. Not seen live: a later review changing a delivered session, and the two pages in a browser.
 1. Run the Mosquitto setup in `compose.yaml` against a real ESP32 (not run yet: Docker was off).
 2. BLE on-air encoding (WP3 feasibility), see `sdd/device-protocol.md`.
 3. Localised error titles (TR/EN), BullMQ when Redis is introduced, row locking for several relay instances, object storage instead of a local directory.

@@ -2,7 +2,17 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ActionButton } from '@/components/ui/action-button';
 import { InlineForm } from '@/components/ui/form-dialog';
-import { Card, EmptyState, Grid, Muted, PageHeader, Status, Steps, Table } from '@/components/ui/primitives';
+import {
+  ButtonLink,
+  Card,
+  EmptyState,
+  Grid,
+  Muted,
+  PageHeader,
+  Status,
+  Steps,
+  Table,
+} from '@/components/ui/primitives';
 import { revokeApiKey, uploadImport } from '@/features/imports/actions';
 import { ApiKeyDialog } from '@/features/imports/api-key-dialog';
 import { ENTITY_LABELS, IMPORT_STATUS } from '@/features/imports/labels';
@@ -90,6 +100,17 @@ export default async function ImportsPage() {
           </div>
         </Card>
       </Grid>
+      <Card title="Student information system">
+        <p style={{ marginBottom: 10 }}>
+          <Muted>
+            With an EduMetrics connection, courses, instructors and students come in every day, and attendance
+            goes back after each lecture.
+          </Muted>
+        </p>
+        <ButtonLink href="/imports/sis" variant="secondary">
+          EduMetrics connection
+        </ButtonLink>
+      </Card>
       <Card title="Recent imports">
         {imports.length === 0 ? (
           <EmptyState title="No imports yet" />

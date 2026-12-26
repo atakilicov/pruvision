@@ -13,6 +13,15 @@ export interface RecordOutcome {
   anonymisedAt: Date | null;
 }
 
+/** One record of a session as it is reported to another system. */
+export interface SessionOutcome {
+  studentUserId: string;
+  status: AttendanceStatus;
+  /** When the current status was set: the last review, else the evaluation. */
+  decidedAt: Date | null;
+  anonymised: boolean;
+}
+
 /** Read-only figures for reports and dashboards (UC-10, UC-17, W02). */
 @Injectable()
 export class AttendanceStatistics {
@@ -40,6 +49,23 @@ export class AttendanceStatistics {
   ): Promise<RecordOutcome[]> {
     if (sessionIds.length === 0) return Promise.resolve([]);
     return this.records.outcomesOfSessions(institutionId, sessionIds);
+  }
+
+  /** Every record of one session, with the time its status was decided. */
+  async sessionOutcomes(
+    institutionId: string,
+    sessionId: string,
+  ): Promise<SessionOutcome[]> {
+    const rows = await this.records.findWithLastReview(
+      institutionId,
+      sessionId,
+    );
+    return rows.map((row) => ({
+      studentUserId: row.studentUserId,
+      status: row.status,
+      decidedAt: row.reviews[0]?.decidedAt ?? row.evaluatedAt,
+      anonymised: row.anonymisedAt !== null,
+    }));
   }
 
   async countsByCourse(

@@ -42,6 +42,12 @@ export interface InviteInput {
 export interface MembershipAuthor {
   institutionId: string;
   actor: AuditActor;
+  /**
+   * False adds the member without any e-mail: no invitation link is made, and
+   * an admin sends one later (`sendInvitation`). Used by the SIS sync, whose
+   * addresses are built from a template and may not exist.
+   */
+  notify?: boolean;
 }
 
 /** UC-11: inviting users into an institution and accepting the invitation. */
@@ -76,8 +82,76 @@ export class InvitationsService {
       by,
     );
     // Sent only after the transaction has committed.
-    await this.mailer.send(mail);
+    if (mail) await this.mailer.send(mail);
     return membership;
+  }
+
+  /** Sends a (new) invitation link to a member who has not accepted one yet. */
+  async sendInvitation(userId: string): Promise<void> {
+    const institutionId = this.tenant.institutionId;
+    const membership = await this.memberships.findByUser(institutionId, userId);
+    if (!membership) {
+      throw DomainError.notFound('USER_NOT_FOUND', 'User not found', {
+        userId,
+      });
+    }
+    if (membership.status !== 'INVITED') {
+      throw DomainError.conflict(
+        'NOT_INVITED',
+        'This member has already accepted the invitation',
+      );
+    }
+    const actor = { type: 'USER', userId: this.tenant.user.userId } as const;
+    const mail = await this.issueInvitation(institutionId, actor, {
+      userId,
+      email: membership.user.email,
+      fullName: membership.user.fullName,
+      locale: membership.user.locale,
+      roles: membership.roles,
+    });
+    await this.mailer.send(mail);
+  }
+
+  @Transactional()
+  private async issueInvitation(
+    institutionId: string,
+    actor: AuditActor,
+    member: {
+      userId: string;
+      email: string;
+      fullName: string;
+      locale: 'TR' | 'EN' | null;
+      roles: InstitutionRole[];
+    },
+  ): Promise<MailMessage> {
+    const token = generateSecureToken();
+    await this.oneTimeTokens.createInvitation({
+      institutionId,
+      email: member.email,
+      roles: member.roles,
+      tokenHash: hashSecureToken(token),
+      invitedByUserId: actor.type === 'USER' ? actor.userId : null,
+      expiresAt: new Date(
+        this.clock.now().getTime() + INVITATION_TTL_DAYS * 86_400_000,
+      ),
+    });
+    await this.audit.record({
+      institutionId,
+      actor,
+      action: 'INVITATION_SENT',
+      entityType: 'UserAccount',
+      entityId: member.userId,
+    });
+    const institution = await this.institutions.findById(institutionId);
+    const webUrl = this.config.get('APP_WEB_URL', { infer: true });
+    return invitationMail({
+      to: member.email,
+      fullName: member.fullName,
+      locale: member.locale ?? 'TR',
+      institutionName: institution?.name ?? '',
+      link: `${webUrl}/invitations/${token}`,
+      validDays: INVITATION_TTL_DAYS,
+    });
   }
 
   async accept(token: string, password: string): Promise<void> {
@@ -106,8 +180,8 @@ export class InvitationsService {
   @Transactional()
   private async createMembership(
     input: InviteInput,
-    { institutionId, actor }: MembershipAuthor,
-  ): Promise<{ membership: MembershipWithUser; mail: MailMessage }> {
+    { institutionId, actor, notify = true }: MembershipAuthor,
+  ): Promise<{ membership: MembershipWithUser; mail: MailMessage | null }> {
     const existing = await this.accounts.findByEmail(input.email);
     if (existing?.memberships.some((m) => m.institutionId === institutionId)) {
       throw DomainError.conflict(
@@ -159,8 +233,10 @@ export class InvitationsService {
       locale: account.locale ?? 'TR',
       institutionName: institution?.name ?? '',
     };
-    let mail: MailMessage;
-    if (status === 'INVITED') {
+    let mail: MailMessage | null = null;
+    if (!notify) {
+      // No link and no mail; see MembershipAuthor.notify.
+    } else if (status === 'INVITED') {
       const token = generateSecureToken();
       await this.oneTimeTokens.createInvitation({
         institutionId,

@@ -269,6 +269,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{userId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a new invitation link to a member who has not accepted one, e.g. a person added by the SIS sync. */
+        post: operations["UsersController_sendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{userId}/roles": {
         parameters: {
             query?: never;
@@ -1978,6 +1995,207 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/sis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SisController_get"];
+        /** The key is write-only: leave it out to keep the stored one. */
+        put: operations["SisController_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the SIS for its terms with the stored key. */
+        post: operations["SisController_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Terms of the SIS with the PRUVISION term each is linked to. */
+        get: operations["SisController_terms"];
+        /** Replaces the linked terms; only linked terms are synchronised. */
+        put: operations["SisController_setTerms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a run; `409 SYNC_RUNNING` while one is active. */
+        post: operations["SisController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/runs/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Applies a run that stopped as `NEEDS_CONFIRMATION` (mass-removal guard). */
+        post: operations["SisController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SisController_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SisController_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SisController_listSections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/sections/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sections taught together become the course of the first key; `409 COURSE_HAS_SESSIONS`. */
+        post: operations["SisController_merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/sections/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Teaches the sections as an existing course, e.g. one made before the link. */
+        post: operations["SisController_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/pushes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SisController_listPushes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/sis/pushes/{sessionId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the session's attendance again. */
+        post: operations["SisController_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3368,6 +3586,159 @@ export interface components {
             progress: components["schemas"]["RolloutProgressResponse"];
             targets: components["schemas"]["RolloutTargetResponse"][];
         };
+        SisPushCountsResponse: {
+            pending: number;
+            failed: number;
+            delivered: number;
+        };
+        SisRunCountsResponse: {
+            sections: number;
+            coursesCreated: number;
+            coursesLinked: number;
+            coursesUpdated: number;
+            coursesArchived: number;
+            sectionsRemoved: number;
+            membersCreated: number;
+            enrolled: number;
+            withdrawn: number;
+            issues: number;
+            /** @description Only on a run that waits for confirmation. */
+            wouldWithdraw?: number;
+            linkedEnrolments?: number;
+        };
+        SisIssueResponse: {
+            /** @description e.g. `MEMBER_NUMBER_MISMATCH`, `COURSE_CODE_TAKEN`. */
+            code: string;
+            /** @description A section key, student number, e-mail or course code. */
+            subject: string;
+        };
+        SisRunResponse: {
+            id: string;
+            /** @enum {string} */
+            trigger: "SCHEDULED" | "MANUAL";
+            /** @enum {string} */
+            status: "FAILED" | "RUNNING" | "COMPLETED" | "NEEDS_CONFIRMATION";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            counts: components["schemas"]["SisRunCountsResponse"] | null;
+            issues: components["schemas"]["SisIssueResponse"][];
+            /** @description Error code when FAILED. */
+            error: string | null;
+        };
+        SisConnectionResponse: {
+            /** @description False until a connection has been saved; the other fields are then defaults. */
+            configured: boolean;
+            /** @enum {string} */
+            provider: "EDUMETRICS";
+            baseUrl: string | null;
+            /** @description First characters of the stored key; the key itself is never returned. */
+            apiKeyPrefix: string | null;
+            studentEmailTemplate: string | null;
+            syncHourLocal: number;
+            enabled: boolean;
+            inviteNewMembers: boolean;
+            /** Format: date-time */
+            lastCheckedAt: string | null;
+            /** @description Error code of the last call to the SIS; null when it succeeded. */
+            lastError: string | null;
+            pushes: components["schemas"]["SisPushCountsResponse"];
+            lastRun: components["schemas"]["SisRunResponse"] | null;
+        };
+        SaveSisConnectionDto: {
+            /** @description Address of the SIS, e.g. https://edumetrics.example.edu.tr */
+            baseUrl: string;
+            /** @description The `emk_…` key printed by the SIS. Leave out to keep the stored one; required when the address changes. */
+            apiKey?: string;
+            /** @description e.g. `{studentNo}@ogr.example.edu.tr` */
+            studentEmailTemplate: string;
+            /** @description Hour of the daily run in the institution's time zone. */
+            syncHourLocal?: number;
+            /** @description Turns the daily run and the attendance push on. */
+            enabled?: boolean;
+            /** @description Send the invitation e-mail to people a run creates. */
+            inviteNewMembers?: boolean;
+        };
+        SisActiveTermResponse: {
+            year: number;
+            semester: string;
+        };
+        SisTermResponse: {
+            year: number;
+            semester: string;
+            /** @description Null when the SIS could not be asked or no longer lists the term. */
+            sectionCount: number | null;
+            /** @description The PRUVISION term it is linked to. */
+            termId: string | null;
+            termName: string | null;
+        };
+        SisTestResponse: {
+            /** @description Null when the SIS answered with its terms. */
+            error: string | null;
+            message: string | null;
+            active: components["schemas"]["SisActiveTermResponse"] | null;
+            terms: components["schemas"]["SisTermResponse"][];
+        };
+        SisTermsResponse: {
+            /** @description Error code when the SIS could not be asked; the links are listed anyway. */
+            error: string | null;
+            /** @description The term the SIS calls current. */
+            active: components["schemas"]["SisActiveTermResponse"] | null;
+            items: components["schemas"]["SisTermResponse"][];
+        };
+        SisTermLinkDto: {
+            year: number;
+            semester: string;
+            /** Format: uuid */
+            termId: string;
+        };
+        SetSisTermLinksDto: {
+            links: components["schemas"]["SisTermLinkDto"][];
+        };
+        SisSectionResponse: {
+            /** @description `{courseCode}|{semester}|{year}|{sectionId}` */
+            sectionKey: string;
+            termId: string;
+            courseId: string;
+            courseCode: string | null;
+            courseTitle: string | null;
+            courseArchived: boolean;
+            /** @description False for a course that existed before it was linked. */
+            createdBySync: boolean;
+            /** @description Students the last run enrolled from this section. */
+            students: number;
+        };
+        MergeSisSectionsDto: {
+            sectionKeys: string[];
+        };
+        AssignSisSectionsDto: {
+            sectionKeys: string[];
+            /** Format: uuid */
+            courseId: string;
+        };
+        SisPushResponse: {
+            sessionId: string;
+            courseId: string;
+            courseCode: string | null;
+            /** Format: date-time */
+            sessionStartsAt: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "FAILED" | "DELIVERED";
+            revision: number;
+            /** @description True while a change waits to be sent. */
+            dirty: boolean;
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** @description Records left out of the last snapshot (no SIS section, anonymised). */
+            skippedRecords: number;
+            lastError: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -3747,6 +4118,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
                 };
+            };
+        };
+    };
+    UsersController_sendInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6599,6 +6989,297 @@ export interface operations {
                 content: {
                     "application/octet-stream": string;
                 };
+            };
+        };
+    };
+    SisController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisConnectionResponse"];
+                };
+            };
+        };
+    };
+    SisController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSisConnectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisConnectionResponse"];
+                };
+            };
+        };
+    };
+    SisController_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisTestResponse"];
+                };
+            };
+        };
+    };
+    SisController_terms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisTermsResponse"];
+                };
+            };
+        };
+    };
+    SisController_setTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSisTermLinksDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisTermsResponse"];
+                };
+            };
+        };
+    };
+    SisController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisRunResponse"];
+                };
+            };
+        };
+    };
+    SisController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisRunResponse"];
+                };
+            };
+        };
+    };
+    SisController_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisRunResponse"][];
+                };
+            };
+        };
+    };
+    SisController_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisRunResponse"];
+                };
+            };
+        };
+    };
+    SisController_listSections: {
+        parameters: {
+            query?: {
+                /** @description A PRUVISION term; only its sections are listed. */
+                termId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisSectionResponse"][];
+                };
+            };
+        };
+    };
+    SisController_merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeSisSectionsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisSectionResponse"][];
+                };
+            };
+        };
+    };
+    SisController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignSisSectionsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisSectionResponse"][];
+                };
+            };
+        };
+    };
+    SisController_listPushes: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "DELIVERED" | "FAILED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SisPushResponse"][];
+                };
+            };
+        };
+    };
+    SisController_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

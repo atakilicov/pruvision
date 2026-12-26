@@ -1,6 +1,7 @@
 // Public API of the identity module.
 export { IdentityModule } from './identity.module.js';
 export { MemberDirectory, type MemberSummary } from './member-directory.js';
+export { normaliseEmail } from './domain/email.js';
 export {
   MemberImport,
   type ImportedMember,

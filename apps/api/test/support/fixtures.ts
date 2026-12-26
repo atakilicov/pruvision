@@ -73,6 +73,11 @@ export class Fixtures {
     const inInstitutions = { institutionId: { in: this.institutionIds } };
     const devices = { device: inInstitutions };
     await this.prisma.$transaction([
+      this.prisma.sisPush.deleteMany({ where: inInstitutions }),
+      this.prisma.sisSyncRun.deleteMany({ where: inInstitutions }),
+      this.prisma.sisEnrolment.deleteMany({ where: inInstitutions }),
+      this.prisma.sisTermLink.deleteMany({ where: inInstitutions }),
+      this.prisma.sisConnection.deleteMany({ where: inInstitutions }),
       this.prisma.importRow.deleteMany({ where: { job: inInstitutions } }),
       this.prisma.dataImportJob.deleteMany({ where: inInstitutions }),
       this.prisma.integrationApiKey.deleteMany({ where: inInstitutions }),

@@ -102,6 +102,7 @@ export class MembershipsRepository {
       where: { institutionId, user: { email: { in: emails } } },
       select: {
         userId: true,
+        memberNumber: true,
         roles: true,
         status: true,
         user: { select: { email: true } },
@@ -113,7 +114,13 @@ export class MembershipsRepository {
   findByMemberNumbers(institutionId: string, numbers: string[]) {
     return this.db.client.membership.findMany({
       where: { institutionId, memberNumber: { in: numbers } },
-      select: { userId: true, roles: true, status: true, memberNumber: true },
+      select: {
+        userId: true,
+        memberNumber: true,
+        roles: true,
+        status: true,
+        user: { select: { email: true } },
+      },
     });
   }
 

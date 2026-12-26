@@ -14,6 +14,8 @@ export type UpsertOutcome = 'CREATED' | 'UPDATED' | 'UNCHANGED';
 /** An existing member found by e-mail or member number. */
 export interface ResolvedMember {
   userId: string;
+  email: string;
+  memberNumber: string | null;
   roles: InstitutionRole[];
   status: 'INVITED' | 'ACTIVE' | 'INACTIVE';
 }
@@ -43,6 +45,8 @@ export class MemberImport {
     institutionId: string,
     actor: AuditActor,
     member: ImportedMember,
+    /** `notify: false` adds new people without sending them an e-mail. */
+    options: { notify?: boolean } = {},
   ): Promise<UpsertOutcome> {
     const email = normaliseEmail(member.email);
     const account = await this.accounts.findByEmail(email);
@@ -52,7 +56,7 @@ export class MemberImport {
     if (!membership) {
       await this.invitations.inviteAs(
         { ...member, email },
-        { institutionId, actor },
+        { institutionId, actor, notify: options.notify },
       );
       return 'CREATED';
     }
@@ -125,8 +129,16 @@ export class MemberImport {
 
 function resolved(row: {
   userId: string;
+  memberNumber: string | null;
   roles: InstitutionRole[];
   status: ResolvedMember['status'];
+  user: { email: string };
 }): ResolvedMember {
-  return { userId: row.userId, roles: row.roles, status: row.status };
+  return {
+    userId: row.userId,
+    email: row.user.email,
+    memberNumber: row.memberNumber,
+    roles: row.roles,
+    status: row.status,
+  };
 }

@@ -1,0 +1,140 @@
+// Module: sis (connections to student information systems; sdd/sis-integration.md)
+
+enum SisProvider {
+  EDUMETRICS
+}
+
+enum SisSyncTrigger {
+  MANUAL
+  SCHEDULED
+}
+
+enum SisSyncStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  NEEDS_CONFIRMATION
+}
+
+enum SisPushStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+/// One connection per institution.
+model SisConnection {
+  institutionId        String      @id @db.Uuid
+  provider             SisProvider @default(EDUMETRICS)
+  /// Address of the SIS without the API path, e.g. https://edumetrics.example.edu.tr
+  baseUrl              String
+  /// API key, encrypted by the application (SecretBox).
+  apiKey               Bytes
+  /// First characters of the key, to recognise it.
+  apiKeyPrefix         String
+  /// E-mail of students the SIS knows only by number, e.g. {studentNo}@ogr.example.edu.tr
+  studentEmailTemplate String
+  /// Hour of the daily run, in the institution's time zone.
+  syncHourLocal        Int         @default(4)
+  enabled              Boolean     @default(false)
+  /// Send the UC-11 invitation to people a run creates.
+  inviteNewMembers     Boolean     @default(false)
+  lastCheckedAt        DateTime?   @db.Timestamptz(3)
+  /// Error code of the last call to the SIS; null when it succeeded.
+  lastError            String?
+  /// Local day of the last scheduled run.
+  lastScheduledSyncOn  DateTime?   @db.Date
+  createdAt            DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime    @updatedAt @db.Timestamptz(3)
+}
+
+/// A PRUVISION term (scheduling.Term) and the SIS term it takes its sections from.
+model SisTermLink {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  institutionId String   @db.Uuid
+  termId        String   @db.Uuid
+  sisYear       Int
+  sisSemester   String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  sections SisSectionLink[]
+
+  @@unique([institutionId, sisYear, sisSemester])
+  @@unique([termId])
+}
+
+/// A SIS section and the course (scheduling.Course) it is taught as. Merged sections share a course.
+model SisSectionLink {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  institutionId String   @db.Uuid
+  termLinkId    String   @db.Uuid
+  /// {courseCode}|{semester}|{year}|{sectionId}
+  sectionKey    String
+  courseId      String   @db.Uuid
+  /// False for a course that existed before it was linked; a run never archives those.
+  createdBySync Boolean  @default(true)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  termLink SisTermLink @relation(fields: [termLinkId], references: [id], onDelete: Cascade)
+
+  @@unique([institutionId, sectionKey])
+  @@index([courseId])
+}
+
+/// Which section a student of a linked course belongs to, as the SIS said last.
+model SisEnrolment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  institutionId String   @db.Uuid
+  courseId      String   @db.Uuid
+  studentUserId String   @db.Uuid
+  sectionKey    String
+  studentNo     String
+  /// False once the SIS no longer lists the student; kept so that past attendance still finds its section.
+  active        Boolean  @default(true)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([courseId, studentUserId])
+  @@index([institutionId, active])
+}
+
+model SisSyncRun {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  institutionId   String         @db.Uuid
+  trigger         SisSyncTrigger
+  status          SisSyncStatus  @default(RUNNING)
+  startedByUserId String?        @db.Uuid
+  startedAt       DateTime       @db.Timestamptz(3)
+  finishedAt      DateTime?      @db.Timestamptz(3)
+  /// What the run did, e.g. { coursesCreated: 2, enrolled: 40, withdrawn: 1 }.
+  counts          Json?
+  /// What it could not do: [{ code, subject }].
+  issues          Json?
+  /// Error code when FAILED.
+  error           String?
+
+  @@index([institutionId, startedAt])
+}
+
+/// Delivery state of one session's attendance snapshot.
+model SisPush {
+  sessionId         String        @id @db.Uuid
+  institutionId     String        @db.Uuid
+  courseId          String        @db.Uuid
+  /// Grows with every change recorded for the session.
+  revision          Int           @default(1)
+  dirty             Boolean       @default(true)
+  status            SisPushStatus @default(PENDING)
+  attempts          Int           @default(0)
+  nextAttemptAt     DateTime      @db.Timestamptz(3)
+  lastAttemptAt     DateTime?     @db.Timestamptz(3)
+  deliveredAt       DateTime?     @db.Timestamptz(3)
+  deliveredRevision Int?
+  /// Records left out of the last snapshot (no SIS section, anonymised).
+  skippedRecords    Int           @default(0)
+  lastError         String?
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@index([dirty, status, nextAttemptAt])
+  @@index([institutionId, status])
+}

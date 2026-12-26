@@ -610,6 +610,35 @@
         ]
       }
     },
+    "/api/v1/users/{userId}/invitation": {
+      "post": {
+        "operationId": "UsersController_sendInvitation",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sends a new invitation link to a member who has not accepted one, e.g. a person added by the SIS sync.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/api/v1/users/{userId}/roles": {
       "put": {
         "operationId": "UsersController_setRoles",
@@ -5716,6 +5745,475 @@
           "Devices"
         ]
       }
+    },
+    "/api/v1/integrations/sis": {
+      "get": {
+        "operationId": "SisController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisConnectionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "SIS integration"
+        ]
+      },
+      "put": {
+        "operationId": "SisController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSisConnectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisConnectionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The key is write-only: leave it out to keep the stored one.",
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/test": {
+      "post": {
+        "operationId": "SisController_test",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisTestResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Asks the SIS for its terms with the stored key.",
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/terms": {
+      "get": {
+        "operationId": "SisController_terms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisTermsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Terms of the SIS with the PRUVISION term each is linked to.",
+        "tags": [
+          "SIS integration"
+        ]
+      },
+      "put": {
+        "operationId": "SisController_setTerms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSisTermLinksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisTermsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replaces the linked terms; only linked terms are synchronised.",
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/sync": {
+      "post": {
+        "operationId": "SisController_start",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisRunResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Starts a run; `409 SYNC_RUNNING` while one is active.",
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/runs/{id}/confirm": {
+      "post": {
+        "operationId": "SisController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisRunResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Applies a run that stopped as `NEEDS_CONFIRMATION` (mass-removal guard).",
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/runs": {
+      "get": {
+        "operationId": "SisController_runs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisRunResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/runs/{id}": {
+      "get": {
+        "operationId": "SisController_run",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisRunResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/sections": {
+      "get": {
+        "operationId": "SisController_listSections",
+        "parameters": [
+          {
+            "name": "termId",
+            "required": false,
+            "in": "query",
+            "description": "A PRUVISION term; only its sections are listed.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisSectionResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/sections/merge": {
+      "post": {
+        "operationId": "SisController_merge",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeSisSectionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisSectionResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sections taught together become the course of the first key; `409 COURSE_HAS_SESSIONS`.",
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/sections/assign": {
+      "post": {
+        "operationId": "SisController_assign",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSisSectionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisSectionResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Teaches the sections as an existing course, e.g. one made before the link.",
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/pushes": {
+      "get": {
+        "operationId": "SisController_listPushes",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "DELIVERED",
+                "FAILED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisPushResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "SIS integration"
+        ]
+      }
+    },
+    "/api/v1/integrations/sis/pushes/{sessionId}/retry": {
+      "post": {
+        "operationId": "SisController_retry",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sends the session's attendance again.",
+        "tags": [
+          "SIS integration"
+        ]
+      }
     }
   },
   "info": {
@@ -10522,6 +11020,587 @@
           "createdAt",
           "progress",
           "targets"
+        ]
+      },
+      "SisPushCountsResponse": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "number"
+          },
+          "failed": {
+            "type": "number"
+          },
+          "delivered": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "pending",
+          "failed",
+          "delivered"
+        ]
+      },
+      "SisRunCountsResponse": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "type": "number"
+          },
+          "coursesCreated": {
+            "type": "number"
+          },
+          "coursesLinked": {
+            "type": "number"
+          },
+          "coursesUpdated": {
+            "type": "number"
+          },
+          "coursesArchived": {
+            "type": "number"
+          },
+          "sectionsRemoved": {
+            "type": "number"
+          },
+          "membersCreated": {
+            "type": "number"
+          },
+          "enrolled": {
+            "type": "number"
+          },
+          "withdrawn": {
+            "type": "number"
+          },
+          "issues": {
+            "type": "number"
+          },
+          "wouldWithdraw": {
+            "type": "number",
+            "description": "Only on a run that waits for confirmation."
+          },
+          "linkedEnrolments": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sections",
+          "coursesCreated",
+          "coursesLinked",
+          "coursesUpdated",
+          "coursesArchived",
+          "sectionsRemoved",
+          "membersCreated",
+          "enrolled",
+          "withdrawn",
+          "issues"
+        ]
+      },
+      "SisIssueResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "e.g. `MEMBER_NUMBER_MISMATCH`, `COURSE_CODE_TAKEN`."
+          },
+          "subject": {
+            "type": "string",
+            "description": "A section key, student number, e-mail or course code."
+          }
+        },
+        "required": [
+          "code",
+          "subject"
+        ]
+      },
+      "SisRunResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "trigger": {
+            "enum": [
+              "SCHEDULED",
+              "MANUAL"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "FAILED",
+              "RUNNING",
+              "COMPLETED",
+              "NEEDS_CONFIRMATION"
+            ],
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "counts": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SisRunCountsResponse"
+              }
+            ]
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisIssueResponse"
+            }
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Error code when FAILED."
+          }
+        },
+        "required": [
+          "id",
+          "trigger",
+          "status",
+          "startedAt",
+          "finishedAt",
+          "counts",
+          "issues",
+          "error"
+        ]
+      },
+      "SisConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "False until a connection has been saved; the other fields are then defaults."
+          },
+          "provider": {
+            "enum": [
+              "EDUMETRICS"
+            ],
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "apiKeyPrefix": {
+            "type": "string",
+            "nullable": true,
+            "description": "First characters of the stored key; the key itself is never returned."
+          },
+          "studentEmailTemplate": {
+            "type": "string",
+            "nullable": true
+          },
+          "syncHourLocal": {
+            "type": "number"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "inviteNewMembers": {
+            "type": "boolean"
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true,
+            "description": "Error code of the last call to the SIS; null when it succeeded."
+          },
+          "pushes": {
+            "$ref": "#/components/schemas/SisPushCountsResponse"
+          },
+          "lastRun": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SisRunResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "configured",
+          "provider",
+          "baseUrl",
+          "apiKeyPrefix",
+          "studentEmailTemplate",
+          "syncHourLocal",
+          "enabled",
+          "inviteNewMembers",
+          "lastCheckedAt",
+          "lastError",
+          "pushes",
+          "lastRun"
+        ]
+      },
+      "SaveSisConnectionDto": {
+        "type": "object",
+        "properties": {
+          "baseUrl": {
+            "type": "string",
+            "description": "Address of the SIS, e.g. https://edumetrics.example.edu.tr",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "The `emk_…` key printed by the SIS. Leave out to keep the stored one; required when the address changes.",
+            "minLength": 1,
+            "maxLength": 220
+          },
+          "studentEmailTemplate": {
+            "type": "string",
+            "description": "e.g. `{studentNo}@ogr.example.edu.tr`",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "syncHourLocal": {
+            "type": "number",
+            "description": "Hour of the daily run in the institution's time zone.",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Turns the daily run and the attendance push on."
+          },
+          "inviteNewMembers": {
+            "type": "boolean",
+            "description": "Send the invitation e-mail to people a run creates."
+          }
+        },
+        "required": [
+          "baseUrl",
+          "studentEmailTemplate"
+        ]
+      },
+      "SisActiveTermResponse": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number"
+          },
+          "semester": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "year",
+          "semester"
+        ]
+      },
+      "SisTermResponse": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number"
+          },
+          "semester": {
+            "type": "string"
+          },
+          "sectionCount": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when the SIS could not be asked or no longer lists the term."
+          },
+          "termId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The PRUVISION term it is linked to."
+          },
+          "termName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "year",
+          "semester",
+          "sectionCount",
+          "termId",
+          "termName"
+        ]
+      },
+      "SisTestResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when the SIS answered with its terms."
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "active": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SisActiveTermResponse"
+              }
+            ]
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisTermResponse"
+            }
+          }
+        },
+        "required": [
+          "error",
+          "message",
+          "active",
+          "terms"
+        ]
+      },
+      "SisTermsResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Error code when the SIS could not be asked; the links are listed anyway."
+          },
+          "active": {
+            "nullable": true,
+            "description": "The term the SIS calls current.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SisActiveTermResponse"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisTermResponse"
+            }
+          }
+        },
+        "required": [
+          "error",
+          "active",
+          "items"
+        ]
+      },
+      "SisTermLinkDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "semester": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "year",
+          "semester",
+          "termId"
+        ]
+      },
+      "SetSisTermLinksDto": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisTermLinkDto"
+            }
+          }
+        },
+        "required": [
+          "links"
+        ]
+      },
+      "SisSectionResponse": {
+        "type": "object",
+        "properties": {
+          "sectionKey": {
+            "type": "string",
+            "description": "`{courseCode}|{semester}|{year}|{sectionId}`"
+          },
+          "termId": {
+            "type": "string"
+          },
+          "courseId": {
+            "type": "string"
+          },
+          "courseCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "courseTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "courseArchived": {
+            "type": "boolean"
+          },
+          "createdBySync": {
+            "type": "boolean",
+            "description": "False for a course that existed before it was linked."
+          },
+          "students": {
+            "type": "number",
+            "description": "Students the last run enrolled from this section."
+          }
+        },
+        "required": [
+          "sectionKey",
+          "termId",
+          "courseId",
+          "courseCode",
+          "courseTitle",
+          "courseArchived",
+          "createdBySync",
+          "students"
+        ]
+      },
+      "MergeSisSectionsDto": {
+        "type": "object",
+        "properties": {
+          "sectionKeys": {
+            "uniqueItems": true,
+            "minItems": 2,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "sectionKeys"
+        ]
+      },
+      "AssignSisSectionsDto": {
+        "type": "object",
+        "properties": {
+          "sectionKeys": {
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            }
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "sectionKeys",
+          "courseId"
+        ]
+      },
+      "SisPushResponse": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "courseId": {
+            "type": "string"
+          },
+          "courseCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "sessionStartsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "FAILED",
+              "DELIVERED"
+            ]
+          },
+          "revision": {
+            "type": "number"
+          },
+          "dirty": {
+            "type": "boolean",
+            "description": "True while a change waits to be sent."
+          },
+          "attempts": {
+            "type": "number"
+          },
+          "nextAttemptAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastAttemptAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "skippedRecords": {
+            "type": "number",
+            "description": "Records left out of the last snapshot (no SIS section, anonymised)."
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "sessionId",
+          "courseId",
+          "courseCode",
+          "sessionStartsAt",
+          "status",
+          "revision",
+          "dirty",
+          "attempts",
+          "nextAttemptAt",
+          "lastAttemptAt",
+          "deliveredAt",
+          "skippedRecords",
+          "lastError"
         ]
       }
     }

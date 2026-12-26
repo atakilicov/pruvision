@@ -64,6 +64,14 @@ export async function activate(userId: string, _state: ActionState): Promise<Act
   return { ok: true };
 }
 
+/** Sends a new invitation link, e.g. to a person the SIS synchronisation added without an e-mail. */
+export async function sendInvitation(userId: string, _state: ActionState): Promise<ActionState> {
+  const client = await api();
+  const result = await client.POST('/api/v1/users/{userId}/invitation', { params: { path: { userId } } });
+  if (!result.response.ok) return { error: 'The invitation could not be sent.' };
+  return { ok: true, message: 'Invitation sent.' };
+}
+
 /** NFR-S2: the student can bind a new phone at the next sign-in. */
 export async function resetPhone(userId: string, _state: ActionState): Promise<ActionState> {
   const client = await api();

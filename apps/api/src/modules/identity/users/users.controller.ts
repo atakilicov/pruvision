@@ -50,6 +50,15 @@ export class UsersController {
     return UserResponse.from(await this.invitations.invite(dto));
   }
 
+  /** Sends a new invitation link to a member who has not accepted one, e.g. a person added by the SIS sync. */
+  @Post(':userId/invitation')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async sendInvitation(
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ): Promise<void> {
+    await this.invitations.sendInvitation(userId);
+  }
+
   @Put(':userId/roles')
   async setRoles(
     @Param('userId', ParseUUIDPipe) userId: string,

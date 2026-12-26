@@ -89,6 +89,28 @@ export class CoursesRepository {
     });
   }
 
+  /** SIS sync: the term's active courses. */
+  findByTerm(
+    institutionId: string,
+    termId: string,
+  ): Promise<CourseWithInstructors[]> {
+    return this.db.client.course.findMany({
+      where: { institutionId, termId, archivedAt: null },
+      include: WITH_INSTRUCTORS,
+    });
+  }
+
+  /** SIS sync: courses by ID, archived ones included. */
+  findByIds(
+    institutionId: string,
+    ids: string[],
+  ): Promise<CourseWithInstructors[]> {
+    return this.db.client.course.findMany({
+      where: { institutionId, id: { in: ids } },
+      include: WITH_INSTRUCTORS,
+    });
+  }
+
   /** Imports: natural keys of every active course. */
   keys(institutionId: string) {
     return this.db.client.course.findMany({
