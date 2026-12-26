@@ -37,6 +37,11 @@ export interface SessionCancelledEvent {
   courseId: string;
   startsAt: string;
   reason: string;
+  /**
+   * The lecture was already over: it was never held, and the session is only
+   * being closed. Nobody has to be told not to come.
+   */
+  afterTheFact?: boolean;
 }
 
 /** The room of a session that has not started changed (UC-07). */

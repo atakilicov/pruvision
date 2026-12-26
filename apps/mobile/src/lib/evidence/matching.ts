@@ -15,17 +15,27 @@ type Timed = Pick<ClassSession, 'id' | 'state' | 'startsAt' | 'endsAt'> & {
   policy?: { toleranceMinutes: number } | null;
 };
 
+/** Within the lecture: from shortly before the start until the tolerance after the end. */
+function inTime(s: Timed, at: number): boolean {
+  const tolerance = (s.policy?.toleranceMinutes ?? 0) * MINUTE;
+  return Date.parse(s.startsAt) - SCAN_LEAD_MS <= at && at <= Date.parse(s.endsAt) + Math.max(tolerance, SCAN_TAIL_MS);
+}
+
 /**
  * Sessions an observation at `at` may belong to. The server resolves the
  * window from the identifier and rejects a wrong session, so overlapping
  * sessions simply get one item each.
  */
 export function sessionsAt<T extends Timed>(sessions: T[], at: number): T[] {
-  return sessions.filter((s) => {
-    if (s.state === 'CANCELLED' || s.state === 'ENDED' || s.state === 'PAUSED') return false;
-    const tolerance = (s.policy?.toleranceMinutes ?? 0) * MINUTE;
-    return Date.parse(s.startsAt) - SCAN_LEAD_MS <= at && at <= Date.parse(s.endsAt) + Math.max(tolerance, SCAN_TAIL_MS);
-  });
+  return sessions.filter((s) => s.state !== 'CANCELLED' && s.state !== 'ENDED' && s.state !== 'PAUSED' && inTime(s, at));
+}
+
+/**
+ * Paused sessions in progress. Nothing is queued for them, but the phone
+ * keeps watching: the instructor resumes, and the remaining windows count.
+ */
+export function pausedAt<T extends Timed>(sessions: T[], at: number): T[] {
+  return sessions.filter((s) => s.state === 'PAUSED' && inTime(s, at));
 }
 
 /** A session to wake up for (Android alarms): times in ms, `endsAt` with the tolerance. */
@@ -45,17 +55,40 @@ export function wakeUps(sessions: (Timed & Pick<ClassSession, 'courseCode' | 'co
     .sort((a, b) => a.startsAt - b.startsAt);
 }
 
-/** Recording time: a session is in progress or starts within ten minutes. */
+/**
+ * Recording time: a session is in progress (also while paused, so the
+ * background service is still there when it resumes) or starts within ten minutes.
+ */
 export function isRecordingTime(sessions: Timed[], now: number): boolean {
   return (
     sessionsAt(sessions, now).length > 0 ||
+    pausedAt(sessions, now).length > 0 ||
     sessions.some((s) => s.state === 'SCHEDULED' && Date.parse(s.startsAt) - now > 0 && Date.parse(s.startsAt) - now <= 10 * MINUTE)
+  );
+}
+
+/**
+ * The schedule is read again every 20 s while a change of state is due: a
+ * session about to be started by the server, or a paused one about to resume.
+ */
+export function awaitsStateChange(sessions: Timed[], now: number): boolean {
+  return (
+    pausedAt(sessions, now).length > 0 ||
+    sessions.some((s) => s.state === 'SCHEDULED' && Date.parse(s.startsAt) - 5 * MINUTE <= now && now <= Date.parse(s.endsAt))
   );
 }
 
 /** Scanning runs only during sessions (M02 promises "during scheduled sessions only"). */
 export function shouldScan(sessions: Timed[], now: number): boolean {
   return sessionsAt(sessions, now).length > 0;
+}
+
+/**
+ * The RSSI as the API accepts it (-127 … 20 dBm, whole numbers). iOS reports
+ * 127 when it has no reading; such a value is left out rather than sent.
+ */
+export function cleanRssi(rssi: number | null | undefined): number | undefined {
+  return typeof rssi === 'number' && Number.isInteger(rssi) && rssi >= -127 && rssi <= 20 ? rssi : undefined;
 }
 
 /** The identifier to submit: all 16 bytes when a UUID carried them, else the 8-byte prefix. */

@@ -9,10 +9,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyState, Group, QueryView, Screen, useColors } from '@/components/ui';
 import { ClassRow } from '@/features/student/ClassRow';
 import { DayStrip } from '@/features/student/DayStrip';
-import { useMyRecords, useMySchedule } from '@/lib/api/queries';
+import { keys, useMyRecords, useMySchedule } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { addDays, longDay, sameDay, shortDay, startOfWeek } from '@/lib/format';
 
 const todayIndex = () => (new Date().getDay() + 6) % 7;
+const ON_FOCUS = [['schedule'], keys.myRecords()] as const;
 
 export default function Schedule() {
   const c = useColors();
@@ -23,6 +25,7 @@ export default function Schedule() {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
   const bySession = useMemo(() => new Map(records.data?.items.map((r) => [r.sessionId, r]) ?? []), [records.data]);
   const thisWeek = sameDay(weekStart, startOfWeek(new Date()));
+  useRefreshOnFocus(ON_FOCUS);
 
   const moveWeek = (delta: number) => {
     setWeekStart(delta === 0 ? startOfWeek(new Date()) : addDays(weekStart, delta * 7));

@@ -37,6 +37,7 @@ export function useMobileMaster(session: ClassSession | undefined): MobileMaster
     queryFn: () => call(api.GET('/api/v1/sessions/{id}/plan', { params: { path: { id } } })),
     enabled: !!session && session.masterType === 'MOBILE' && (session.state === 'ACTIVE' || session.state === 'PAUSED'),
   });
+  const over = session?.state === 'ENDED' || session?.state === 'CANCELLED';
   const [state, setState] = useState<MobileMasterState>({ status: 'preparing', window: null, windows: [], error: null });
   const advertised = useRef<string | null>(null);
   const [ready, setReady] = useState<boolean | null>(null);
@@ -73,7 +74,18 @@ export function useMobileMaster(session: ClassSession | undefined): MobileMaster
 
   // The token of the current window, re-checked every second.
   useEffect(() => {
-    if (!ready || !plan.data || !session) return;
+    if (!ready || !session) return;
+    // Over (ended by the clock, by a colleague, or a pause that ran out), or
+    // the plan changed and the new one is not here yet: nothing valid to
+    // broadcast. Without this the last token would stay on air, because the
+    // plan of an ended session is never fetched.
+    if (over || !plan.data) {
+      if (advertised.current !== null) {
+        advertised.current = null;
+        BleAdvertiser.stop().catch(() => undefined);
+      }
+      return;
+    }
     const windows = plan.data.windows.filter((w): w is PlanWindow => !!w.startsAt && !!w.endsAt);
     const tick = async () => {
       const now = Date.now();
@@ -105,8 +117,9 @@ export function useMobileMaster(session: ClassSession | undefined): MobileMaster
     void tick();
     const timer = setInterval(() => void tick(), 1000);
     return () => clearInterval(timer);
-  }, [ready, plan.data, session]);
+  }, [ready, plan.data, session, over]);
 
+  if (over) return { ...state, status: 'stopped', window: null, error: null };
   if (plan.isError && state.status !== 'error') {
     return { ...state, status: 'error', error: describeError(plan.error) };
   }

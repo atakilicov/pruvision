@@ -4,13 +4,14 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import { useSessionCommands } from '@/features/instructor/commands';
 import { QrPanel } from '@/features/instructor/QrPanel';
+import { RosterSheet } from '@/features/instructor/Roster';
 import { useNow } from '@/features/student/progress';
 import { describeError } from '@/lib/api/problem';
 import { useLive, useSession } from '@/lib/api/queries';
@@ -25,10 +26,29 @@ export default function Broadcast() {
   const query = useSession(id, 5000);
   const session = query.data;
   const master = useMobileMaster(session);
-  const live = useLive(id, !!session && session.state !== 'ENDED');
+  const over = session?.state === 'ENDED' || session?.state === 'CANCELLED';
+  const live = useLive(id, !!session && !over);
   const commands = useSessionCommands(session);
   const now = useNow(1000);
   const [busy, setBusy] = useState<string | null>(null);
+  const [roster, setRoster] = useState(false);
+
+  // The session is over: ended here, by the clock after the last window, by a
+  // colleague, or a pause that ran out. Close the broadcaster and show the
+  // session in the Sessions tab underneath (I02 shows the summary of an ended
+  // session). A route pushed or replaced from here would open a second set of
+  // tabs on top of this screen instead.
+  const left = useRef(false);
+  useEffect(() => {
+    if (!over || left.current) return;
+    left.current = true;
+    if (router.canGoBack()) {
+      router.back();
+      router.navigate(`/sessions/${id}`);
+    } else {
+      router.replace(`/sessions/${id}`);
+    }
+  }, [over, id]);
 
   const act = async (name: string, fn: () => Promise<unknown>) => {
     setBusy(name);
@@ -56,11 +76,8 @@ export default function Broadcast() {
       {
         text: 'End session',
         style: 'destructive',
-        onPress: () =>
-          void act('end', async () => {
-            await commands.end();
-            router.replace(`/sessions/summary/${id}`);
-          }),
+        // The ended session then closes this screen (see above).
+        onPress: () => void act('end', commands.end),
       },
     ]);
 
@@ -103,7 +120,15 @@ export default function Broadcast() {
         <ScrollView contentContainerStyle={styles.body}>
           <Pulse active={master.status === 'broadcasting'} />
           <Text style={styles.window}>
-            {window ? `Window ${window.index} of ${total}` : master.status === 'paused' ? 'Paused' : 'Waiting for the next window'}
+            {window
+              ? `Window ${window.index} of ${total}`
+              : master.status === 'paused'
+                ? 'Paused'
+                : master.status === 'stopped'
+                  ? over
+                    ? 'Session ended'
+                    : 'Not broadcasting'
+                  : 'Waiting for the next window'}
           </Text>
           {window ? (
             <Text style={styles.time}>
@@ -134,7 +159,8 @@ export default function Broadcast() {
               title="Students"
               kind="glass"
               icon="people-outline"
-              onPress={() => router.push(`/sessions/students/${id}`)}
+              disabled={!session}
+              onPress={() => setRoster(true)}
               style={{ flex: 1 }}
             />
             <Button
@@ -171,13 +197,15 @@ export default function Broadcast() {
             title="End session"
             kind="destructive"
             icon="stop"
-            disabled={!session || session.state === 'ENDED'}
+            disabled={!session || over}
             busy={busy === 'end'}
             onPress={end}
             style={{ flex: 1 }}
           />
         </View>
       </SafeAreaView>
+      {/* A sheet of this screen: leaving it for the class list would stop the broadcast. */}
+      <RosterSheet session={session} visible={roster && !over} onClose={() => setRoster(false)} />
     </View>
   );
 }

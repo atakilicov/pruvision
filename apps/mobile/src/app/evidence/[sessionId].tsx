@@ -3,13 +3,13 @@
 // only, and the server checks its own receive time, so it is sent at once.
 
 import { Ionicons } from '@expo/vector-icons';
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Segmented, TileIcon } from '@/components/ui';
+import { QrFinder } from '@/components/QrFinder';
+import { Segmented, TileIcon } from '@/components/ui';
 import { reasonText } from '@/features/attendance/labels';
 import { useSession } from '@/lib/api/queries';
 import { collector } from '@/lib/evidence/collector';
@@ -21,13 +21,12 @@ type Result = { ok: boolean; title: string; text: string };
 export default function AddEvidence() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const session = useSession(sessionId);
-  const [permission, requestPermission] = useCameraPermissions();
   const [mode, setMode] = useState<'qr' | 'nfc'>('qr');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const handling = useRef(false);
 
-  const onScan = async ({ data }: BarcodeScanningResult) => {
+  const onScan = async (data: string) => {
     if (handling.current || result) return;
     const qr = parseQrPayload(data);
     if (!qr) return;
@@ -57,6 +56,10 @@ export default function AddEvidence() {
             .filter(Boolean)
             .join(' · '),
         });
+      } else if (outcome.reason === 'ADDITIONAL_EVIDENCE_ALREADY_USED') {
+        // The window already has this student's evidence, e.g. from the same
+        // code sent a moment ago: nothing was lost.
+        setResult({ ok: true, title: 'Already recorded', text: reasonText(outcome.reason) });
       } else {
         setResult({ ok: false, title: 'Not recorded', text: reasonText(outcome.reason) });
       }
@@ -88,24 +91,11 @@ export default function AddEvidence() {
         </View>
 
         <View style={styles.finder}>
-          {permission?.granted ? (
-            <CameraView
-              style={StyleSheet.absoluteFill}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={result ? undefined : (e) => void onScan(e)}
-            />
-          ) : (
-            <View style={styles.ask}>
-              <Text style={styles.askText}>PRUVISION needs the camera to read the code on the classroom display.</Text>
-              <Button title="Allow camera" kind="glass" onPress={() => void requestPermission()} />
-            </View>
-          )}
-          <View style={[styles.corner, styles.tl]} />
-          <View style={[styles.corner, styles.tr]} />
-          <View style={[styles.corner, styles.bl]} />
-          <View style={[styles.corner, styles.br]} />
-          {busy ? <ActivityIndicator color="#fff" size="large" /> : null}
+          <QrFinder
+            reason="PRUVISION needs the camera to read the code on the classroom display."
+            onScan={result ? undefined : (data) => void onScan(data)}
+            busy={busy}
+          />
         </View>
         <Text style={styles.help}>Point the camera at the code on the classroom display.</Text>
 
@@ -132,32 +122,13 @@ export default function AddEvidence() {
   );
 }
 
-const CORNER = { position: 'absolute' as const, width: 34, height: 34, borderColor: '#fff' };
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#000' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
   close: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 17, fontWeight: '600' },
   segment: { marginHorizontal: 60, marginTop: 16 },
-  finder: {
-    alignSelf: 'center',
-    width: 260,
-    height: 260,
-    marginTop: 40,
-    borderRadius: 22,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#111',
-  },
-  ask: { padding: 24, gap: 16, alignItems: 'stretch' },
-  askText: { color: '#fff', fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  tl: { ...CORNER, top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 22 },
-  tr: { ...CORNER, top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 22 },
-  bl: { ...CORNER, bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 22 },
-  br: { ...CORNER, bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 22 },
-  corner: {},
+  finder: { marginTop: 40 },
   help: { color: 'rgba(255,255,255,0.75)', fontSize: 15, textAlign: 'center', marginTop: 24, marginHorizontal: 40 },
   toast: {
     position: 'absolute',

@@ -2,7 +2,6 @@
 // change or a cancellation can be done ahead (UC-07).
 
 import { router, Stack } from 'expo-router';
-import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -19,13 +18,21 @@ import {
   useColors,
 } from '@/components/ui';
 import { courseLine, MASTER } from '@/features/attendance/labels';
+import { canBroadcast } from '@/features/instructor/rules';
+import { useToday } from '@/features/instructor/today';
 import { useNow } from '@/features/student/progress';
 import { useLive, useMe, useReviewQueue, useSessions, type ClassSession } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { addDays, longDay, shortDay, startOfDay, time, timeRange } from '@/lib/format';
 
+// Shown again (tab chosen, a detail closed): what is stale is read again.
+const ON_FOCUS = [['sessions'], ['session'], ['review-queue']] as const;
+
 export default function Sessions() {
+  useRefreshOnFocus(ON_FOCUS);
   const me = useMe();
-  const from = useMemo(() => startOfDay(new Date()), []);
+  // Rolls over at midnight: the tab stays mounted for days.
+  const from = useToday();
   const sessions = useSessions(from, addDays(from, 1), 30_000);
   const upcoming = useSessions(addDays(from, 1), addDays(from, 8));
   const queue = useReviewQueue();
@@ -40,7 +47,7 @@ export default function Sessions() {
       />
       <Screen
         title="Sessions"
-        subtitle={longDay(new Date())}
+        subtitle={longDay(from)}
         refreshing={sessions.isRefetching}
         onRefresh={() => {
           void sessions.refetch();
@@ -59,7 +66,7 @@ export default function Sessions() {
             return (
               <>
                 {live.map((s) => (
-                  <LiveSessionCard key={s.id} session={s} operator={s.operatorUserId === me.data?.userId} />
+                  <LiveSessionCard key={s.id} session={s} broadcaster={canBroadcast(s, me.data?.userId)} />
                 ))}
                 {rest.length > 0 ? (
                   <Group header={live.length > 0 ? 'Later today' : 'Today'}>
@@ -134,8 +141,8 @@ function StateBadge({ session }: { session: ClassSession }) {
   return null;
 }
 
-/** Only the operator holds the Mobile Master plan; others open the session control. */
-function LiveSessionCard({ session, operator }: { session: ClassSession; operator: boolean }) {
+/** Whoever may broadcast goes straight to the broadcaster; others open the session control. */
+function LiveSessionCard({ session, broadcaster }: { session: ClassSession; broadcaster: boolean }) {
   const c = useColors();
   const live = useLive(session.id, true);
   const now = useNow(5000);
@@ -146,7 +153,7 @@ function LiveSessionCard({ session, operator }: { session: ClassSession; operato
   return (
     <Card
       onPress={() =>
-        router.push(session.masterType === 'MOBILE' && operator ? `/broadcast/${session.id}` : `/sessions/${session.id}`)
+        router.push(broadcaster ? `/broadcast/${session.id}` : `/sessions/${session.id}`)
       }
       label={`${courseLine(session)}, live`}
     >

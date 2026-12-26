@@ -9,6 +9,7 @@ export default function SessionsStack() {
       <Stack.Screen name="[id]" options={{ ...detailOptions, title: '' }} />
       <Stack.Screen name="summary/[id]" options={{ ...detailOptions, title: 'Summary' }} />
       <Stack.Screen name="students/[id]" options={{ ...detailOptions, title: '' }} />
+      <Stack.Screen name="record/[recordId]" options={{ ...detailOptions, title: '' }} />
     </Stack>
   );
 }

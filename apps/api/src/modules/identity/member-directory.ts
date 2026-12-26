@@ -63,8 +63,12 @@ export class MemberDirectory {
     }));
   }
 
-  /** IDs from `userIds` that are not active members with `role`. */
-  async missingActive(
+  /**
+   * IDs from `userIds` that are not members with `role`. An invited member
+   * counts (a person the SIS synchronisation added teaches and is enrolled
+   * before accepting the invitation); a deactivated one does not.
+   */
+  async missingWithRole(
     institutionId: string,
     userIds: string[],
     role: InstitutionRole,
@@ -73,7 +77,7 @@ export class MemberDirectory {
     return userIds.filter((id) => {
       const member = members.get(id);
       return (
-        !member || member.status !== 'ACTIVE' || !member.roles.includes(role)
+        !member || member.status === 'INACTIVE' || !member.roles.includes(role)
       );
     });
   }

@@ -1,28 +1,30 @@
 import type { Metadata } from 'next';
 import { ActionButton } from '@/components/ui/action-button';
-import { FormDialog, InlineForm, type FieldSpec } from '@/components/ui/form-dialog';
+import { FormDialog, InlineForm } from '@/components/ui/form-dialog';
+import { Icon } from '@/components/ui/icon';
 import {
   Actions,
   BackLink,
   ButtonLink,
   Card,
+  FormError,
   Grid,
   Muted,
   PageHeader,
   Status,
   Table,
 } from '@/components/ui/primitives';
+import { enrollStudents, setInstructors, withdraw } from '@/features/courses/actions';
 import {
-  addSlot,
-  deleteSlot,
-  enrollStudents,
-  setInstructors,
-  updateSlot,
-  withdraw,
-} from '@/features/courses/actions';
-import { getCourse, listMembers, listRooms, upcomingSessions } from '@/features/courses/queries';
-import { DAY_OPTIONS } from '@/features/courses/tabs';
-import { TimetableGrid } from '@/features/courses/timetable-grid';
+  getCourse,
+  listMembers,
+  listRooms,
+  memberStatuses,
+  upcomingSessions,
+} from '@/features/courses/queries';
+import { WeekPlanner } from '@/features/courses/week-planner';
+import { listDevices } from '@/features/devices/queries';
+import search from '@/features/users/users.module.css';
 import { formatDateTime, formatTime } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Course' };
@@ -35,77 +37,42 @@ const SESSION_STATE = {
   CANCELLED: { label: 'Cancelled', tone: 'red' },
 } as const;
 
-type SlotDefaults = {
-  dayOfWeek?: number;
-  startTime?: string;
-  endTime?: string;
-  roomId?: string;
-  instructorUserId?: string | null;
-  masterType?: string;
-};
-
-function slotFields(
-  rooms: { id: string; name: string }[],
-  instructors: { userId: string; fullName: string }[],
-  d: SlotDefaults = {},
-): FieldSpec[] {
-  return [
-    {
-      name: 'dayOfWeek',
-      label: 'Day',
-      type: 'select',
-      options: DAY_OPTIONS,
-      defaultValue: d.dayOfWeek?.toString(),
-    },
-    { name: 'startTime', label: 'Starts', type: 'time', defaultValue: d.startTime ?? '09:00' },
-    {
-      name: 'endTime',
-      label: 'Ends',
-      type: 'time',
-      defaultValue: d.endTime ?? '09:50',
-      hint: 'At least one minute per verification window.',
-    },
-    {
-      name: 'roomId',
-      label: 'Room',
-      type: 'select',
-      options: rooms.map((r) => ({ value: r.id, label: r.name })),
-      defaultValue: d.roomId,
-    },
-    {
-      name: 'instructorUserId',
-      label: 'Instructor',
-      type: 'select',
-      options: instructors.map((i) => ({ value: i.userId, label: i.fullName })),
-      defaultValue: d.instructorUserId ?? (instructors.length === 1 ? instructors[0].userId : undefined),
-      hint: instructors.length === 0 ? 'Assign an instructor to the course first.' : undefined,
-    },
-    {
-      name: 'masterType',
-      label: 'Attendance',
-      type: 'select',
-      defaultValue: d.masterType ?? 'PHYSICAL',
-      options: [
-        { value: 'PHYSICAL', label: 'Physical Master in the room' },
-        { value: 'MOBILE', label: 'Mobile Master on the instructor’s phone' },
-      ],
-    },
-  ];
-}
-
 /** W04 / UC-12: instructors, enrolments and the weekly timetable of one course. */
-export default async function CoursePage({ params }: PageProps<'/courses/[id]'>) {
+export default async function CoursePage({ params, searchParams }: PageProps<'/courses/[id]'>) {
   const { id } = await params;
-  const [{ course, slots, enrollments }, rooms, instructors, students, upcoming] = await Promise.all([
-    getCourse(id),
-    listRooms(),
-    listMembers('INSTRUCTOR'),
-    listMembers('STUDENT'),
-    upcomingSessions(id),
-  ]);
-  const roomName = new Map(rooms.map((r) => [r.id, r.name]));
+  const { unsaved, student } = await searchParams;
+  const studentQuery = typeof student === 'string' ? student.trim() : '';
+  const [{ course, slots, enrollments }, rooms, instructorList, students, upcoming, devices] =
+    await Promise.all([
+      getCourse(id),
+      listRooms(),
+      listMembers('INSTRUCTOR'),
+      listMembers('STUDENT', studentQuery || undefined),
+      upcomingSessions(id),
+      listDevices(),
+    ]);
+  const instructors = instructorList.items;
+  const withDevice = new Set(devices.map((d) => d.roomId).filter(Boolean));
+  const assigned = new Set(course.instructors.map((i) => i.userId));
+  // On the course but not in the picker: deactivated since (or beyond the picker's first 200).
+  const unlisted = course.instructors.filter((i) => !instructors.some((m) => m.id === i.userId));
+  const unlistedStatus = await memberStatuses(unlisted.map((i) => i.userId));
+  const people = [
+    ...instructors.map((i) => ({ id: i.id, name: i.name, assigned: assigned.has(i.id) })),
+    // Still shown on their lectures.
+    ...unlisted.map((i) => ({ id: i.userId, name: i.fullName, assigned: true })),
+  ];
+  // Everyone on the course is listed (and ticked), so saving never drops someone who was not shown.
+  const instructorOptions = [
+    ...instructors.map((i) => ({ value: i.id, label: i.invited ? `${i.name} (invited)` : i.name })),
+    ...unlisted.map((i) => {
+      const status = unlistedStatus.get(i.userId);
+      const note = status === 'INVITED' ? ' (invited)' : status === 'ACTIVE' ? '' : ' (deactivated)';
+      return { value: i.userId, label: `${i.fullName}${note}` };
+    }),
+  ];
   const enrolled = new Set(enrollments.map((e) => e.studentUserId));
-  const candidates = students.filter((s) => !enrolled.has(s.id));
+  const candidates = students.items.filter((s) => !enrolled.has(s.id));
 
   return (
     <>
@@ -121,77 +88,24 @@ export default async function CoursePage({ params }: PageProps<'/courses/[id]'>)
           </Actions>
         }
       />
-      <Card title="Weekly timetable">
-        {slots.length === 0 ? (
-          <p style={{ marginBottom: 12 }}>
-            <Muted>No slots yet. Sessions are generated from these slots for every week of the term.</Muted>
-          </p>
-        ) : (
-          <TimetableGrid
-            slots={slots.map((s) => ({
-              ...s,
-              title: roomName.get(s.roomId) ?? 'Room',
-              subtitle: s.masterType === 'PHYSICAL' ? 'Physical Master' : 'Mobile Master',
-              href: `/courses/rooms/${s.roomId}?term=${course.termId}`,
-            }))}
-          />
+      <Card title="Weekly lectures">
+        {typeof unsaved === 'string' && (
+          <FormError>
+            Some lectures were not added. {unsaved.split('\n').join(' ')}
+          </FormError>
         )}
-        {slots.length > 0 && (
-          <Table head={['Day', 'Time', 'Room', 'Attendance', '']}>
-            {slots.map((s) => (
-              <tr key={s.id}>
-                <td>{DAY_OPTIONS[s.dayOfWeek - 1].label}</td>
-                <td>
-                  {s.startTime}–{s.endTime}
-                </td>
-                <td>{roomName.get(s.roomId)}</td>
-                <td>{s.masterType === 'PHYSICAL' ? 'Physical Master' : 'Mobile Master'}</td>
-                <td>
-                  <Actions>
-                    <FormDialog
-                      trigger="Edit"
-                      triggerVariant="secondary"
-                      title="Edit slot"
-                      intro="Upcoming sessions of this slot move with it and the room’s Physical Master gets the new schedule. Sessions that already started stay as they were."
-                      submitLabel="Save slot"
-                      action={updateSlot.bind(null, id, s.id)}
-                      fields={slotFields(rooms, course.instructors, s)}
-                    />
-                    <ActionButton
-                      action={deleteSlot.bind(null, id, s.id)}
-                      label="Delete"
-                      variant="destructive"
-                      confirm={{
-                        title: 'Delete this slot?',
-                        intro:
-                          'Its upcoming sessions are removed. Sessions that already started or ended stay with their attendance.',
-                        confirmLabel: 'Delete slot',
-                      }}
-                    />
-                  </Actions>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
-        <div style={{ marginTop: 14 }}>
-          <FormDialog
-            trigger="Add slot"
-            triggerIcon="plus"
-            triggerVariant="secondary"
-            title="Add a weekly slot"
-            intro="Its sessions for the rest of the term are created at once and sent to the room’s Physical Master. Overlaps with another course in the same room or for the same instructor are shown before anything is saved."
-            submitLabel="Add slot"
-            action={addSlot.bind(null, id)}
-            fields={slotFields(rooms, course.instructors)}
-          />
-        </div>
+        <WeekPlanner
+          courseId={id}
+          slots={slots}
+          rooms={rooms.map((r) => ({ id: r.id, name: r.name, hasDevice: withDevice.has(r.id) }))}
+          people={people}
+        />
       </Card>
       <div style={{ height: 14 }} />
       <Card title="Upcoming sessions">
         {upcoming.length === 0 ? (
           <Muted>
-            No upcoming sessions. A slot creates its sessions for the rest of the term as soon as it is saved;
+            No upcoming sessions. A weekly lecture creates its sessions for the rest of the term as soon as it is saved;
             a lecture that has already started is created only while every verification window can still last
             a minute.
           </Muted>
@@ -224,7 +138,7 @@ export default async function CoursePage({ params }: PageProps<'/courses/[id]'>)
                 name: 'instructors',
                 label: 'Assigned instructors',
                 type: 'checkboxes',
-                options: instructors.map((i) => ({ value: i.id, label: i.name })),
+                options: instructorOptions,
                 defaultValue: course.instructors.map((i) => i.userId),
                 hint: 'No active instructors yet. Invite them in Users & roles.',
               },
@@ -257,13 +171,19 @@ export default async function CoursePage({ params }: PageProps<'/courses/[id]'>)
               ))}
             </Table>
           )}
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
             <FormDialog
               trigger="Enrol students"
               triggerIcon="plus"
               triggerVariant="secondary"
               title="Enrol students"
-              intro="For many students, use Data import with the enrolment list instead."
+              intro={
+                studentQuery
+                  ? `Students matching “${studentQuery}”. For many students, use Data import with the enrolment list instead.`
+                  : students.more
+                    ? 'Only the first 200 students are listed. To find someone else, close this and search by name or number next to the button. For many students, use Data import with the enrolment list instead.'
+                    : 'For many students, use Data import with the enrolment list instead.'
+              }
               submitLabel="Enrol"
               action={enrollStudents.bind(null, id)}
               fields={[
@@ -273,12 +193,28 @@ export default async function CoursePage({ params }: PageProps<'/courses/[id]'>)
                   type: 'checkboxes',
                   options: candidates.map((s) => ({
                     value: s.id,
-                    label: s.number ? `${s.name} (${s.number})` : s.name,
+                    label: `${s.name}${s.number ? ` (${s.number})` : ''}${s.invited ? ' (invited)' : ''}`,
                   })),
-                  hint: 'Every active student is already enrolled.',
+                  hint: studentQuery
+                    ? `No student who is not enrolled yet matches “${studentQuery}”.`
+                    : 'Every student is already enrolled.',
                 },
               ]}
             />
+            {(students.more || studentQuery) && (
+              <form className={search.search} role="search" action={`/courses/${id}`}>
+                <Icon name="search" size={14} />
+                <label className="visually-hidden" htmlFor="student-search">
+                  Search students to enrol by name or number
+                </label>
+                <input
+                  id="student-search"
+                  name="student"
+                  defaultValue={studentQuery}
+                  placeholder="Search students to enrol"
+                />
+              </form>
+            )}
           </div>
         </Card>
       </Grid>

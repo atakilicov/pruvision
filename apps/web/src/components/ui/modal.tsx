@@ -53,3 +53,5 @@ export const dialogActionsClass = styles['dialog-actions'];
 export const checksClass = styles.checks;
 export const checkClass = styles.check;
 export const toastClass = styles.toast;
+export const dialogClass = styles.dialog;
+export const dialogIntroClass = styles['dialog-intro'];

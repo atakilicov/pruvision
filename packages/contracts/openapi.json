@@ -2278,6 +2278,19 @@
         "operationId": "SessionsController_mySchedule",
         "parameters": [
           {
+            "name": "as",
+            "required": false,
+            "in": "query",
+            "description": "One side only, for a person who both teaches and studies here: the\nlectures they attend (`STUDENT`) or the ones they teach (`INSTRUCTOR`).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STUDENT",
+                "INSTRUCTOR"
+              ]
+            }
+          },
+          {
             "name": "from",
             "required": true,
             "in": "query",

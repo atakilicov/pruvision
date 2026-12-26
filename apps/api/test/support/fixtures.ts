@@ -31,7 +31,7 @@ export class Fixtures {
     memberships?: {
       institutionId: string;
       roles: InstitutionRole[];
-      status?: 'ACTIVE' | 'INACTIVE';
+      status?: 'ACTIVE' | 'INACTIVE' | 'INVITED';
     }[];
     platformRoles?: PlatformRole[];
     fullName?: string;

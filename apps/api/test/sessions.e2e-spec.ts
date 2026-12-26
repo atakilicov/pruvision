@@ -1,6 +1,8 @@
 import request from 'supertest';
 import { SecretBox } from '../src/shared/crypto/secret-box.js';
 import { bleToken } from '../src/shared/identifiers/window-token.js';
+import { SessionClock } from '../src/modules/scheduling/sessions/session-clock.js';
+import { OutboxRelay } from '../src/shared/outbox/outbox.relay.js';
 import { Fixtures } from './support/fixtures.js';
 import { createTestApp, TestApp } from './support/test-app.js';
 import { TestClock } from './support/test-clock.js';
@@ -249,8 +251,168 @@ describe('Timetable and sessions API (e2e, UC-02, UC-06, UC-07, UC-12)', () => {
     ]);
   });
 
+  it('keeps one lecture per slot and day when the slot moves during or after it', async () => {
+    const { course, roomB204, roomA110, users, as } = await setUp();
+    const created = await http()
+      .post(`/api/v1/courses/${course.id}/timetable-slots`)
+      .set(as.admin)
+      .send({
+        dayOfWeek: 1,
+        startTime: '08:00',
+        endTime: '09:40',
+        roomId: roomB204.id,
+        instructorUserId: users.kaya.id,
+        masterType: 'PHYSICAL',
+      })
+      .expect(201);
+    const slotPath = `/api/v1/courses/${course.id}/timetable-slots/${created.body.id}`;
+    const onMonday = () =>
+      t.prisma.attendanceSession.findMany({
+        where: {
+          courseId: course.id,
+          startsAt: { lt: new Date('2026-11-10T00:00:00Z') },
+        },
+        select: { id: true, startsAt: true, state: true, roomId: true },
+      });
+    const [monday] = await onMonday();
+    clock.set('2026-11-09T05:02:00Z');
+    await http()
+      .post(`/api/v1/sessions/${monday.id}/start`)
+      .set(as.kaya)
+      .send({})
+      .expect(200);
+
+    // 08:30, during the lecture: a new time and room. The running lecture moves
+    // to the room, no second lecture is created at the new time.
+    clock.set('2026-11-09T05:30:00Z');
+    await http()
+      .patch(slotPath)
+      .set(as.admin)
+      .send({ startTime: '08:45', endTime: '09:35', roomId: roomA110.id })
+      .expect(200);
+    expect(await onMonday()).toEqual([
+      {
+        id: monday.id,
+        startsAt: new Date('2026-11-09T05:00:00Z'),
+        state: 'ACTIVE',
+        roomId: roomA110.id,
+      },
+    ]);
+
+    // After it ended, moving the slot to later that day adds nothing either.
+    await http()
+      .post(`/api/v1/sessions/${monday.id}/end`)
+      .set(as.kaya)
+      .send({})
+      .expect(200);
+    await http()
+      .patch(slotPath)
+      .set(as.admin)
+      .send({ startTime: '11:00', endTime: '11:50' })
+      .expect(200);
+    expect((await onMonday()).map((s) => s.state)).toEqual(['ENDED']);
+  });
+
+  it('removes the lectures of a day without classes and brings them back (UC-12)', async () => {
+    const { tid, term, roomB204, course, users, as } = await setUp();
+    await http()
+      .post(`/api/v1/courses/${course.id}/timetable-slots`)
+      .set(as.admin)
+      .send({
+        dayOfWeek: 1,
+        startTime: '09:00',
+        endTime: '09:40',
+        roomId: roomB204.id,
+        instructorUserId: users.kaya.id,
+        masterType: 'PHYSICAL',
+      })
+      .expect(201);
+    const starts = async () =>
+      (
+        await t.prisma.attendanceSession.findMany({
+          where: { courseId: course.id },
+          orderBy: { startsAt: 'asc' },
+        })
+      ).map((s) => s.startsAt.toISOString());
+    // 16 Nov is a holiday from the set-up: only today's lecture exists.
+    expect(await starts()).toEqual(['2026-11-09T06:00:00.000Z']);
+
+    const exceptions = `/api/v1/terms/${term.id}/calendar-exceptions`;
+    await t.app.get(OutboxRelay).drain();
+    await http()
+      .post(exceptions)
+      .set(as.admin)
+      .send({ date: '2026-11-09', reason: 'Snow' })
+      .expect(201);
+    expect(await starts()).toEqual([]);
+    // The room's Physical Master is told (its schedule is published again).
+    expect(
+      await t.prisma.outboxEvent.count({
+        where: { institutionId: tid, publishedAt: null },
+      }),
+    ).toBeGreaterThan(0);
+
+    await http().delete(`${exceptions}/2026-11-09`).set(as.admin).expect(204);
+    await http().delete(`${exceptions}/2026-11-16`).set(as.admin).expect(204);
+    expect(await starts()).toEqual([
+      '2026-11-09T06:00:00.000Z',
+      '2026-11-16T06:00:00.000Z',
+    ]);
+
+    // A lecture that already started stays when its day is closed afterwards.
+    clock.set('2026-11-09T06:00:30Z');
+    await t.app.get(SessionClock).tick();
+    await http()
+      .post(exceptions)
+      .set(as.admin)
+      .send({ date: '2026-11-09', reason: 'Snow' })
+      .expect(201);
+    expect(await starts()).toEqual([
+      '2026-11-09T06:00:00.000Z',
+      '2026-11-16T06:00:00.000Z',
+    ]);
+    clock.set('2026-11-09T05:00:00Z');
+  });
+
+  it('creates sessions when dryRun is false, and only reports when it is true', async () => {
+    const { term, roomB204, course, users, as } = await setUp();
+    await http()
+      .post(`/api/v1/courses/${course.id}/timetable-slots`)
+      .set(as.admin)
+      .send({
+        dayOfWeek: 1,
+        startTime: '09:00',
+        endTime: '09:40',
+        roomId: roomB204.id,
+        instructorUserId: users.kaya.id,
+        masterType: 'PHYSICAL',
+      })
+      .expect(201);
+    await t.prisma.attendanceSession.deleteMany({
+      where: { courseId: course.id },
+    });
+    const generate = `/api/v1/terms/${term.id}/session-generation`;
+    const dry = await http()
+      .post(`${generate}?dryRun=true`)
+      .set(as.admin)
+      .expect(200);
+    expect(dry.body).toMatchObject({ dryRun: true, created: 0 });
+    expect(
+      await t.prisma.attendanceSession.count({ where: { courseId: course.id } }),
+    ).toBe(0);
+    const real = await http()
+      .post(`${generate}?dryRun=false`)
+      .set(as.admin)
+      .expect(200);
+    expect(real.body).toMatchObject({ dryRun: false, created: 1 });
+    await http()
+      .post(`${generate}?dryRun=maybe`)
+      .set(as.admin)
+      .expect(400);
+  });
+
   it('generates the term sessions once, skipping holidays (UC-12 step 4)', async () => {
-    const { term, roomB204, roomA110, course, users, as } = await setUp();
+    const { tid, term, roomB204, roomA110, course, users, as } = await setUp();
     await http()
       .post(`/api/v1/courses/${course.id}/timetable-slots`)
       .set(as.admin)
@@ -333,6 +495,39 @@ describe('Timetable and sessions API (e2e, UC-02, UC-06, UC-07, UC-12)', () => {
         await http()
           .get(`/api/v1/me/schedule?${range}`)
           .set(as.zeynep)
+          .expect(200)
+      ).body,
+    ).toHaveLength(0);
+    // A person who teaches and studies asks for one side (the app's mode).
+    await t.prisma.membership.updateMany({
+      where: { userId: users.elif.id },
+      data: { roles: ['STUDENT', 'INSTRUCTOR'] },
+    });
+    const both = {
+      Authorization: `Bearer ${await t.token({ sub: users.elif.id, tid, roles: ['STUDENT', 'INSTRUCTOR'] })}`,
+    };
+    for (const [side, count] of [
+      ['STUDENT', 3],
+      ['INSTRUCTOR', 0],
+    ] as const) {
+      expect(
+        (
+          await http()
+            .get(`/api/v1/me/schedule?${range}&as=${side}`)
+            .set(both)
+            .expect(200)
+        ).body,
+      ).toHaveLength(count);
+    }
+    await t.prisma.membership.updateMany({
+      where: { userId: users.elif.id },
+      data: { roles: ['STUDENT'] },
+    });
+    expect(
+      (
+        await http()
+          .get(`/api/v1/me/schedule?${range}&as=INSTRUCTOR`)
+          .set(as.elif)
           .expect(200)
       ).body,
     ).toHaveLength(0);
@@ -680,6 +875,22 @@ describe('Timetable and sessions API (e2e, UC-02, UC-06, UC-07, UC-12)', () => {
       masterType: 'PHYSICAL',
       operatorUserId: null,
     });
+    // An admin who switches (from W08) does not broadcast: the instructor can.
+    const byAdmin = await http()
+      .patch(`/api/v1/sessions/${monday.id}`)
+      .set(as.admin)
+      .send({ masterType: 'MOBILE' })
+      .expect(200);
+    expect(byAdmin.body.operatorUserId).toBeNull();
+    await http()
+      .get(`/api/v1/sessions/${monday.id}/plan`)
+      .set(as.kaya)
+      .expect(200);
+    await http()
+      .patch(`/api/v1/sessions/${monday.id}`)
+      .set(as.kaya)
+      .send({ masterType: 'PHYSICAL' })
+      .expect(200);
 
     await http()
       .post(`/api/v1/sessions/${monday.id}/end`)

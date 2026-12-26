@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { EmptyState, Muted, PageHeader, Table, Toolbar } from '@/components/ui/primitives';
 import { auditLog } from '@/features/reports/queries';
 import { ReportsTabs } from '@/features/reports/tabs';
+import { formatDateTime } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Audit log' };
 
@@ -38,12 +39,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/reports/au
           {page.items.map((e) => (
             <tr key={e.id}>
               <td>
-                <Muted>
-                  {new Date(e.occurredAt).toLocaleString('en-GB', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </Muted>
+                <Muted>{formatDateTime(e.occurredAt)}</Muted>
               </td>
               <td>
                 <Link href={`/reports/audit?action=${e.action}`}>{readable(e.action)}</Link>

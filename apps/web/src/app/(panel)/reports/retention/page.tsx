@@ -4,6 +4,7 @@ import { Card, Grid, Muted, PageHeader, Rows, Table, Toolbar } from '@/component
 import { saveRetention } from '@/features/reports/actions';
 import { retention } from '@/features/reports/queries';
 import { ReportsTabs } from '@/features/reports/tabs';
+import { formatDateTime } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Retention' };
 
@@ -46,15 +47,7 @@ export default async function RetentionPage() {
         <Card title="Daily run">
           <Rows
             items={[
-              [
-                'Last run',
-                last
-                  ? new Date(last.startedAt).toLocaleString('en-GB', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })
-                  : 'not yet',
-              ],
+              ['Last run', last ? formatDateTime(last.startedAt) : 'not yet'],
               ['Evidence deleted', last ? String(last.evidenceDeleted) : '—'],
               ['Records anonymised', last ? String(last.recordsAnonymised) : '—'],
               ['Postponed (open review)', last ? String(last.postponed) : '—'],
@@ -67,12 +60,7 @@ export default async function RetentionPage() {
           <Table head={['Started', 'Evidence deleted', 'Records anonymised', 'Postponed', 'Result']}>
             {runs.slice(1).map((run) => (
               <tr key={run.id}>
-                <td>
-                  {new Date(run.startedAt).toLocaleString('en-GB', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </td>
+                <td>{formatDateTime(run.startedAt)}</td>
                 <td>{run.evidenceDeleted}</td>
                 <td>{run.recordsAnonymised}</td>
                 <td>{run.postponed}</td>

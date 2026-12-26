@@ -51,7 +51,7 @@ export default async function CourseReportPage({ params }: PageProps<'/reports/c
           value={formatNumber(below)}
           note={`of ${report.students.length} students`}
         />
-        <Kpi label="Undecided" value={formatNumber(report.totals.open)} note="waiting for review" />
+        <Kpi label="Undecided" value={formatNumber(report.totals.open)} note="not decided yet" />
       </Kpis>
       <Card title="Students">
         <Table head={['Name', 'Number', 'Attended', 'Absent', 'Undecided', 'Attendance']}>
@@ -71,7 +71,7 @@ export default async function CourseReportPage({ params }: PageProps<'/reports/c
       </Card>
       <div style={{ height: 14 }} />
       <Card title="Sessions">
-        <Table head={['Date', 'Verified', 'Manually approved', 'In review', 'Rejected']}>
+        <Table head={['Date', 'Verified', 'Manually approved', 'Undecided', 'Rejected']}>
           {report.sessions.map((s) => (
             <tr key={s.id}>
               <td>

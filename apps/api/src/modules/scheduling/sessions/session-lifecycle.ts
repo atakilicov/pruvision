@@ -154,6 +154,8 @@ export class SessionLifecycle {
           courseId: props.courseId,
           startsAt: props.startsAt.toISOString(),
           reason: props.cancelReason ?? '',
+          afterTheFact:
+            !!props.cancelledAt && props.cancelledAt >= props.endsAt,
         },
         institutionId,
       );

@@ -5,10 +5,11 @@ import { Button, PageHeader } from '@/components/ui/primitives';
 /** Failures the page could not handle; the API's traceId helps support find the request. */
 export default function PanelError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  /** Fetches the page again (`reset` would only re-render the failed result). */
+  retry: () => void;
 }) {
   return (
     <>
@@ -19,7 +20,7 @@ export default function PanelError({
       <p style={{ color: 'var(--label-2)', marginBottom: 16 }}>
         Try again. If it keeps happening, send this reference to support: {error.digest ?? 'unavailable'}.
       </p>
-      <Button variant="secondary" onClick={reset}>
+      <Button variant="secondary" onClick={() => retry()}>
         Try again
       </Button>
     </>

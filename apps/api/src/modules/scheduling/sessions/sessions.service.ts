@@ -1,7 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { Transactional } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
-import type { TimetableSlot } from '../../../generated/prisma/client.js';
+import { DateTime } from 'luxon';
+import type {
+  CalendarException,
+  TimetableSlot,
+} from '../../../generated/prisma/client.js';
 import { SecretBox } from '../../../shared/crypto/secret-box.js';
 import { DomainError } from '../../../shared/errors/domain-error.js';
 import { qrPayload } from '../../../shared/identifiers/qr-token.js';
@@ -34,7 +38,10 @@ import {
   type SessionRangeFilter,
   type SessionView,
 } from './infrastructure/session.queries.js';
-import { SessionRepository } from './infrastructure/session.repository.js';
+import {
+  SessionRepository,
+  type StartedSlotSession,
+} from './infrastructure/session.repository.js';
 import { SessionLifecycle } from './session-lifecycle.js';
 
 const MAX_RANGE_DAYS = 62;
@@ -107,13 +114,25 @@ export class SessionsService {
   }
 
   /** UC-02: the caller's own sessions as instructor and/or enrolled student. */
-  async mySchedule(range: SessionRangeFilter): Promise<SessionDetails[]> {
+  async mySchedule(
+    range: SessionRangeFilter,
+    as?: 'STUDENT' | 'INSTRUCTOR',
+  ): Promise<SessionDetails[]> {
     assertRange(range);
+    const { instructorUserId, studentUserId } = this.audienceOfCaller();
+    const audience =
+      as === 'STUDENT'
+        ? { studentUserId }
+        : as === 'INSTRUCTOR'
+          ? { instructorUserId }
+          : { instructorUserId, studentUserId };
+    // Asked for a side the caller does not have: nothing, not everything.
+    if (!audience.instructorUserId && !audience.studentUserId) return [];
     return this.details(
       await this.queries.findInRange(
         this.tenant.institutionId,
         range,
-        this.audienceOfCaller(),
+        audience,
       ),
     );
   }
@@ -189,9 +208,10 @@ export class SessionsService {
     let created = 0;
     let nextSessionAt: Date | null = null;
     if (slot) {
-      const { upcoming, fresh } = await this.planFor(termId, [slot]);
+      const { upcoming, fresh, started } = await this.planFor(termId, [slot]);
       if (fresh.length > 0) created = await this.createSessions([slot], fresh);
       nextSessionAt = upcoming[0]?.startsAt ?? null;
+      await this.followRunning(slot, started);
     }
     if (deleted + created > 0) {
       await this.publishGenerated(
@@ -202,6 +222,81 @@ export class SessionsService {
       );
     }
     return { created, nextSessionAt };
+  }
+
+  /**
+   * UC-12: a day without classes. The term's lectures on that day that have
+   * not started are removed with it, so no Physical Master broadcasts and no
+   * record is opened on a holiday.
+   */
+  @Transactional()
+  async excludeDay(
+    termId: string,
+    input: { date: string; reason: string },
+  ): Promise<CalendarException> {
+    const exception = await this.terms.addException(termId, input);
+    const institutionId = this.tenant.institutionId;
+    const slots = await this.timetable.findForTerm(institutionId, termId);
+    const roomIds = await this.sessions.deleteScheduledBetween(
+      slots.map((s) => s.id),
+      await this.dayRange(input.date),
+      this.clock.now(),
+    );
+    if (roomIds.length > 0) await this.publishGenerated(termId, roomIds);
+    return exception;
+  }
+
+  /** The day has classes again: its lectures that are still to come return. */
+  @Transactional()
+  async restoreDay(termId: string, date: string): Promise<void> {
+    await this.terms.removeException(termId, date);
+    const institutionId = this.tenant.institutionId;
+    const slots = (
+      await this.timetable.findForTerm(institutionId, termId)
+    ).filter((s) => s.instructorUserId !== null);
+    const { from, to } = await this.dayRange(date);
+    const { fresh } = await this.planFor(termId, slots);
+    const back = fresh.filter((o) => o.startsAt >= from && o.startsAt < to);
+    if (back.length === 0) return;
+    await this.createSessions(slots, back);
+    await this.publishGenerated(
+      termId,
+      back.map((o) => slots.find((s) => s.id === o.slotId)!.roomId),
+    );
+  }
+
+  /** A calendar day of the institution as instants. */
+  private async dayRange(date: string): Promise<{ from: Date; to: Date }> {
+    const institution = await this.institutions.findById(
+      this.tenant.institutionId,
+    );
+    const start = DateTime.fromISO(date, {
+      zone: institution?.timeZone ?? 'Europe/Istanbul',
+    }).startOf('day');
+    return { from: start.toJSDate(), to: start.plus({ days: 1 }).toJSDate() };
+  }
+
+  /**
+   * A lecture of the slot running now takes the slot's new room and attendance
+   * mode, as a room change during class does (UC-07); its windows and times
+   * stay. If the new room is busy it stays where it is.
+   */
+  private async followRunning(
+    slot: TimetableSlot,
+    started: StartedSlotSession[],
+  ): Promise<void> {
+    for (const s of started) {
+      if (s.state !== 'ACTIVE' && s.state !== 'PAUSED') continue;
+      if (s.roomId === slot.roomId && s.masterType === slot.masterType) continue;
+      try {
+        await this.update(s.id, {
+          roomId: slot.roomId,
+          masterType: slot.masterType,
+        });
+      } catch (error) {
+        if (!(error instanceof DomainError)) throw error;
+      }
+    }
   }
 
   /**
@@ -251,13 +346,24 @@ export class SessionsService {
         upcoming.push(o);
       }
     }
-    const existing = await this.sessions.existingSlotStarts(
-      slots.map((s) => s.id),
+    const slotIds = slots.map((s) => s.id);
+    const existing = await this.sessions.existingSlotStarts(slotIds);
+    // One lecture per slot and day: after a slot moves, a day whose lecture
+    // already started (or was cancelled) gets no second session at the new time.
+    const zone = institution?.timeZone ?? 'Europe/Istanbul';
+    const dayOf = (slotId: string, at: Date) =>
+      `${slotId}|${DateTime.fromJSDate(at, { zone }).toISODate()}`;
+    const started = await this.sessions.startedSince(
+      slotIds,
+      new Date(now.getTime() - 2 * 86_400_000),
     );
+    const startedDays = new Set(started.map((s) => dayOf(s.slotId, s.startsAt)));
     const fresh = upcoming.filter(
-      (o) => !existing.has(`${o.slotId}|${o.startsAt.toISOString()}`),
+      (o) =>
+        !existing.has(`${o.slotId}|${o.startsAt.toISOString()}`) &&
+        !startedDays.has(dayOf(o.slotId, o.startsAt)),
     );
-    return { plan, upcoming, fresh };
+    return { plan, upcoming, fresh, started };
   }
 
   private createSessions(
@@ -309,7 +415,7 @@ export class SessionsService {
             session.courseId,
           ),
           masterType: masterType ?? session.masterType,
-          operatorUserId: this.tenant.user.userId,
+          operatorUserId: await this.operatorFor(session.courseId),
         });
       },
     );
@@ -367,7 +473,7 @@ export class SessionsService {
           session.changePlan({
             roomId: change.roomId,
             masterType: change.masterType,
-            operatorUserId: this.tenant.user.userId,
+            operatorUserId: await this.operatorFor(session.courseId),
           });
         if (change.additionalEvidenceEnabled !== undefined) {
           const current = session.policy
@@ -384,6 +490,18 @@ export class SessionsService {
       },
       change,
     );
+  }
+
+  /**
+   * The Mobile Master operator for a change made by the caller: an instructor
+   * of the course runs it from their phone. An admin who switches a session
+   * to MOBILE (e.g. from W08) does not broadcast, so nobody is fixed and the
+   * course's instructors can take it.
+   */
+  private async operatorFor(courseId: string): Promise<string | null> {
+    const course = await this.courses.requireManageable(courseId);
+    const me = this.tenant.user.userId;
+    return course.instructors.some((i) => i.userId === me) ? me : null;
   }
 
   /** Fig. 10 `getSessionPlan`: windows and BLE tokens for the Mobile Master. */

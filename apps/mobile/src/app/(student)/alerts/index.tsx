@@ -8,6 +8,7 @@ import { Pressable, Text, View } from 'react-native';
 import { EmptyState, Group, QueryView, Row, Screen, TileIcon, useColors, type IconName, type Tone } from '@/components/ui';
 import { api, call } from '@/lib/api/client';
 import { keys, useNotifications, type Notification } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { shortDay, time } from '@/lib/format';
 
 const LOOK: Record<Notification['type'], { icon: IconName; tone: Tone }> = {
@@ -20,8 +21,11 @@ const LOOK: Record<Notification['type'], { icon: IconName; tone: Tone }> = {
   INVITATION: { icon: 'mail', tone: 'indigo' },
 };
 
+const ON_FOCUS = [keys.notifications] as const;
+
 export default function Alerts() {
   const c = useColors();
+  useRefreshOnFocus(ON_FOCUS);
   const qc = useQueryClient();
   const list = useNotifications();
   const unread = list.data?.items.some((n) => !n.readAt) ?? false;
@@ -34,18 +38,20 @@ export default function Alerts() {
     if (!n.readAt) {
       void call(api.POST('/api/v1/me/notifications/{id}/read', { params: { path: { id: n.id } } })).then(refresh);
     }
+    // Opened inside this tab: a screen pushed into another tab that was never
+    // opened would be that tab's only screen, with no way back to its list.
     const refs = n.refs as Record<string, string | undefined>;
     if (refs.recordId) {
-      router.push(`/attendance/record/${refs.recordId}`);
+      router.push(`/alerts/record/${refs.recordId}`);
     } else if (n.type === 'RECORD_VERIFIED' && refs.courseId && refs.sessionId) {
       // The notification names the session; its record is found through the course.
       const page = await call(
         api.GET('/api/v1/me/attendance/records', { params: { query: { courseId: refs.courseId, limit: 100 } } }),
       ).catch(() => null);
       const record = page?.items.find((r) => r.sessionId === refs.sessionId);
-      router.push(record ? `/attendance/record/${record.recordId}` : '/attendance');
+      router.push(record ? `/alerts/record/${record.recordId}` : '/attendance');
     } else if (refs.sessionId) {
-      router.push(`/schedule/session/${refs.sessionId}`);
+      router.push(`/alerts/session/${refs.sessionId}`);
     }
   };
 

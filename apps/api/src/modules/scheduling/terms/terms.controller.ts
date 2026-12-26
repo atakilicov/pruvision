@@ -23,6 +23,7 @@ import {
   CalendarExceptionResponse,
   TermResponse,
 } from './dto/term.response.js';
+import { SessionsService } from '../sessions/sessions.service.js';
 import { TermsService } from './terms.service.js';
 
 const { INSTITUTION_ADMIN, INSTRUCTOR } = InstitutionRole;
@@ -31,7 +32,10 @@ const { INSTITUTION_ADMIN, INSTRUCTOR } = InstitutionRole;
 @ApiBearerAuth()
 @Controller('terms')
 export class TermsController {
-  constructor(private readonly terms: TermsService) {}
+  constructor(
+    private readonly terms: TermsService,
+    private readonly sessions: SessionsService,
+  ) {}
 
   @Get()
   @Roles(INSTITUTION_ADMIN, INSTRUCTOR)
@@ -77,7 +81,7 @@ export class TermsController {
     @Body() dto: CreateCalendarExceptionDto,
   ): Promise<CalendarExceptionResponse> {
     return CalendarExceptionResponse.from(
-      await this.terms.addException(id, dto),
+      await this.sessions.excludeDay(id, dto),
     );
   }
 
@@ -88,6 +92,6 @@ export class TermsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('date', ParseDateOnlyPipe) date: string,
   ): Promise<void> {
-    await this.terms.removeException(id, date);
+    await this.sessions.restoreDay(id, date);
   }
 }

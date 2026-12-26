@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AutoRefresh } from '@/components/ui/auto-refresh';
 import { EmptyState, Muted, PageHeader, Status, Table, Toolbar } from '@/components/ui/primitives';
 import { listExports } from '@/features/reports/queries';
 import { ReportsTabs } from '@/features/reports/tabs';
@@ -22,7 +23,7 @@ export default async function ExportsPage() {
   return (
     <>
       {/* While a file is being prepared, reload every few seconds. */}
-      {busy && <meta httpEquiv="refresh" content="4" />}
+      {busy && <AutoRefresh seconds={4} />}
       <PageHeader
         title="Reports & retention"
         subtitle="Files you exported in the last days. Each is kept for 7 days."

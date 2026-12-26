@@ -22,6 +22,7 @@ import { describeError } from '@/lib/api/problem';
 import type { AttendanceRecord } from '@/lib/api/queries';
 
 import { useMarkRecord } from './commands';
+import { countsPresent } from './rules';
 
 type Choice = 'present' | 'absent';
 
@@ -34,11 +35,6 @@ const REASONS: Record<Choice, string[]> = {
   ],
   absent: ['Not in class', 'Left early', 'Phone in class without the student'],
 };
-
-/** Counted as present now (verified by evidence or approved by a person). */
-export function countsPresent(status: AttendanceRecord['status']): boolean {
-  return status === 'VERIFIED' || status === 'MANUALLY_APPROVED';
-}
 
 export function MarkSheet({ record, onClose }: { record: AttendanceRecord | null; onClose: () => void }) {
   // Keyed by record, so each student starts with a fresh choice and reason.
@@ -53,6 +49,9 @@ function Sheet({ record, onClose }: { record: AttendanceRecord; onClose: () => v
   const [busy, setBusy] = useState(false);
 
   const status = RECORD_STATUS[record.status];
+  // The stored count is written when the session is evaluated; the list of
+  // windows is current during the lecture too.
+  const seen = record.validWindows.length;
   const unchanged =
     (choice === 'present' && countsPresent(record.status)) || (choice === 'absent' && record.status === 'REJECTED');
 
@@ -80,7 +79,7 @@ function Sheet({ record, onClose }: { record: AttendanceRecord; onClose: () => v
             <Badge label={status.label} tone={status.tone} />
             <Text style={{ color: c.secondary, fontSize: 13 }}>
               {record.memberNumber ? `${record.memberNumber} · ` : ''}
-              {record.validWindowCount} {record.validWindowCount === 1 ? 'window' : 'windows'} with evidence
+              {seen} {seen === 1 ? 'window' : 'windows'} with evidence
             </Text>
           </View>
 

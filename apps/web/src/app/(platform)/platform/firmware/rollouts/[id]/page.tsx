@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AutoRefresh } from '@/components/ui/auto-refresh';
 import { BackLink, Kpi, Kpis, Muted, PageHeader, Status, Table } from '@/components/ui/primitives';
 import { getRollout } from '@/features/platform/queries';
 import { formatSince } from '@/lib/format';
@@ -22,7 +23,7 @@ export default async function RolloutPage({ params }: PageProps<'/platform/firmw
   const open = rollout.progress.pending + rollout.progress.downloading > 0;
   return (
     <>
-      {open && <meta httpEquiv="refresh" content="10" />}
+      {open && <AutoRefresh seconds={10} />}
       <BackLink href="/platform/firmware">Firmware & fleet</BackLink>
       <PageHeader
         title={`Roll-out of ${rollout.version}`}

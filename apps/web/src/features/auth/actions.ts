@@ -30,7 +30,7 @@ export async function signIn(_state: SignInState, form: FormData): Promise<SignI
   const password = String(form.get('password') ?? '');
   if (!email || !password) return { error: 'Enter your e-mail and password.' };
 
-  const result = await publicApi().POST('/api/v1/auth/login', { body: { email, password } });
+  const result = await (await publicApi()).POST('/api/v1/auth/login', { body: { email, password } });
   if (!result.data) {
     return { error: signInMessage(toProblem(result.error, result.response.status)) };
   }
@@ -64,7 +64,7 @@ export async function chooseContext(form: FormData): Promise<void> {
   const scope = form.get('scope') === 'PLATFORM' ? 'PLATFORM' : 'INSTITUTION';
   const institutionId = form.get('institutionId');
 
-  const result = await publicApi().POST('/api/v1/auth/select-context', {
+  const result = await (await publicApi()).POST('/api/v1/auth/select-context', {
     body: {
       selectionToken,
       scope,
@@ -105,5 +105,5 @@ async function opensPanel(accessToken: string): Promise<boolean> {
 }
 
 async function revoke(refreshToken: string): Promise<void> {
-  await publicApi().POST('/api/v1/auth/logout', { body: { refreshToken } });
+  await (await publicApi()).POST('/api/v1/auth/logout', { body: { refreshToken } });
 }

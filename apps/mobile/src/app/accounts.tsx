@@ -29,6 +29,11 @@ export default function Accounts() {
     setError(null);
     try {
       await session.choose(institutionId, role, rebind);
+      // Moving the phone link needs the password: signed out, on to sign-in.
+      if (session.getState().phase !== 'signedIn') return;
+      // From Settings this screen lies on the Account sheet: without closing
+      // that first it would stay under the new role's tabs, one swipe back away.
+      if (router.canDismiss()) router.dismissAll();
       router.replace('/');
     } catch (e) {
       if (isApiError(e, 'DEVICE_BINDING_CONFLICT')) confirmRebind(() => void choose(institutionId, role, true));

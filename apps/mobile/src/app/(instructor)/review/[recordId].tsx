@@ -9,6 +9,7 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Badge, Button, DetailHeader, Group, QueryView, Row, Screen, useColors } from '@/components/ui';
 import { RECORD_STATUS, sourceLabel } from '@/features/attendance/labels';
+import { invalidateDecided } from '@/features/instructor/commands';
 import { api, call } from '@/lib/api/client';
 import { describeError, isApiError } from '@/lib/api/problem';
 import { keys, useRecord, useSession, type RecordDetail } from '@/lib/api/queries';
@@ -30,6 +31,8 @@ function Decision({ record }: { record: RecordDetail }) {
   const windows = session.data?.windows.map((w) => w.index) ?? [];
   const required = session.data?.policy?.requiredCount;
   const reviewable = record.status === 'REVIEW_REQUIRED';
+  // The API takes 3 to 500 characters.
+  const reasonOk = reason.trim().length >= 3;
 
   const decide = async (decision: 'APPROVED' | 'REJECTED') => {
     setBusy(decision);
@@ -40,8 +43,7 @@ function Decision({ record }: { record: RecordDetail }) {
           body: { decision, reason: reason.trim() },
         }),
       );
-      void qc.invalidateQueries({ queryKey: ['review-queue'] });
-      void qc.invalidateQueries({ queryKey: keys.sessionRecords(record.sessionId) });
+      invalidateDecided(qc, [record]);
       router.back();
     } catch (e) {
       Alert.alert(isApiError(e, 'RECORD_NOT_REVIEWABLE') ? 'Already decided' : 'Could not save the decision', describeError(e));
@@ -125,6 +127,7 @@ function Decision({ record }: { record: RecordDetail }) {
             placeholder="e.g. Present, phone battery empty — confirmed in class."
             placeholderTextColor={c.tertiary}
             multiline
+            maxLength={500}
             accessibilityLabel="Reason"
           />
           <Text style={[styles.footer, { color: c.secondary }]}>Recorded in the audit trail with your name and the time.</Text>
@@ -132,14 +135,14 @@ function Decision({ record }: { record: RecordDetail }) {
             <Button
               title="Reject"
               kind="tintedRed"
-              disabled={!reason.trim() || busy !== null}
+              disabled={!reasonOk || busy !== null}
               busy={busy === 'REJECTED'}
               onPress={() => void decide('REJECTED')}
               style={{ flex: 1 }}
             />
             <Button
               title="Approve"
-              disabled={!reason.trim() || busy !== null}
+              disabled={!reasonOk || busy !== null}
               busy={busy === 'APPROVED'}
               onPress={() => void decide('APPROVED')}
               style={{ flex: 1 }}

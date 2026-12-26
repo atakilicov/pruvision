@@ -1,5 +1,8 @@
 import request from 'supertest';
-import { SessionClock } from '../src/modules/scheduling/sessions/session-clock.js';
+import {
+  NOT_HELD_REASON,
+  SessionClock,
+} from '../src/modules/scheduling/sessions/session-clock.js';
 import { OutboxRelay } from '../src/shared/outbox/outbox.relay.js';
 import { Fixtures } from './support/fixtures.js';
 import { createTestApp, TestApp } from './support/test-app.js';
@@ -110,13 +113,13 @@ describe('Session clock (e2e, SCN-01)', () => {
     const session = () =>
       http().get(`/api/v1/sessions/${monday.id}`).set(as.kaya).expect(200);
 
-    expect(await tick('2026-11-09T05:59:30Z')).toEqual({
+    expect(await tick('2026-11-09T05:59:30Z')).toMatchObject({
       started: 0,
       ended: 0,
     });
 
     // The job runs 30 s late; the plan still starts exactly at 09:00 local time.
-    expect(await tick('2026-11-09T06:00:30Z')).toEqual({
+    expect(await tick('2026-11-09T06:00:30Z')).toMatchObject({
       started: 1,
       ended: 0,
     });
@@ -132,11 +135,11 @@ describe('Session clock (e2e, SCN-01)', () => {
       ),
     ).toEqual(['06:00', '06:10', '06:20', '06:30']);
 
-    expect(await tick('2026-11-09T06:39:59Z')).toEqual({
+    expect(await tick('2026-11-09T06:39:59Z')).toMatchObject({
       started: 0,
       ended: 0,
     });
-    expect(await tick('2026-11-09T06:40:00Z')).toEqual({
+    expect(await tick('2026-11-09T06:40:00Z')).toMatchObject({
       started: 0,
       ended: 1,
     });
@@ -167,6 +170,42 @@ describe('Session clock (e2e, SCN-01)', () => {
         })
       ).state,
     ).toBe('SCHEDULED');
+  });
+
+  it('closes a lecture nobody started once it is over, without records or a message to students', async () => {
+    const { tid, wednesday } = await setUp();
+    const stored = () =>
+      t.prisma.attendanceSession.findUniqueOrThrow({
+        where: { id: wednesday.id },
+      });
+
+    // 13:00–13:40 Istanbul time; the instructor may still start it late.
+    await tick('2026-11-11T10:39:59Z');
+    expect((await stored()).state).toBe('SCHEDULED');
+
+    expect((await tick('2026-11-11T10:40:00Z')).closed).toBeGreaterThan(0);
+    expect(await stored()).toMatchObject({
+      state: 'CANCELLED',
+      cancelReason: NOT_HELD_REASON,
+    });
+    await tick('2026-11-11T10:41:00Z');
+    expect((await stored()).state).toBe('CANCELLED');
+
+    await t.app.get(OutboxRelay).drain();
+    expect(
+      await t.prisma.attendanceRecord.count({
+        where: { sessionId: wednesday.id },
+      }),
+    ).toBe(0);
+    expect(
+      await t.prisma.notification.count({ where: { institutionId: tid } }),
+    ).toBe(0);
+    const audit = await t.prisma.auditEntry.findMany({
+      where: { institutionId: tid, entityId: wednesday.id },
+    });
+    expect(audit.map((a) => [a.action, a.actorType])).toEqual([
+      ['SESSION_CANCELLED', 'SYSTEM'],
+    ]);
   });
 
   it('ends a session that was paused and never resumed, 30 minutes after its last window', async () => {

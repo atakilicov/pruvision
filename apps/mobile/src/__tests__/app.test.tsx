@@ -2,7 +2,7 @@
 // student's live session, and the instructor's membership choice and session
 // control. Bluetooth, SQLite and the keychain are replaced by fakes.
 
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
 
 import { session as auth } from '@/lib/auth/session';
 import { collector } from '@/lib/evidence/collector';
@@ -64,6 +64,9 @@ jest.mock('@modules/ble-advertiser', () => ({
 // ---- fake API ----
 
 const minutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
+// A second class of today, whatever the time: two hours ahead, or late in the
+// evening (when that is already tomorrow) three hours back.
+const OTHER_CLASS = new Date(Date.now() + 120 * 60_000).getDate() === new Date().getDate() ? 120 : -180;
 
 const session = (over: Record<string, unknown> = {}) => ({
   id: '0193a5f0-1111-7aaa-8bbb-000000000001',
@@ -172,7 +175,7 @@ it('takes a student from sign-in to the live session', async () => {
   routes = {
     'POST /auth/login': () => ({ status: 'AUTHENTICATED', tokens: pair }),
     'GET /me': () => me(['STUDENT'], 'u-elif', 'Elif Demir'),
-    'GET /me/schedule': () => [session(), session({ id: 's2', courseCode: 'MATH1101', courseTitle: 'Calculus I', startsAt: minutes(120), endsAt: minutes(170), state: 'SCHEDULED', masterType: 'MOBILE', windows: [], policy: null })],
+    'GET /me/schedule': () => [session(), session({ id: 's2', courseCode: 'MATH1101', courseTitle: 'Calculus I', startsAt: minutes(OTHER_CLASS), endsAt: minutes(OTHER_CLASS + 50), state: 'SCHEDULED', masterType: 'MOBILE', windows: [], policy: null })],
     'GET /me/notifications/unread-count': () => ({ unread: 2 }),
     'GET /me/attendance/records': () => ({ items: [record], nextCursor: null }),
     'GET /sessions/0193a5f0-1111-7aaa-8bbb-000000000001': () => session(),
@@ -303,4 +306,95 @@ it('lets an instructor handle a failing device and mark a student by hand', asyn
   await fireEvent.press(screen.getByText('Mark present'));
   await screen.findByText('Elif Demir');
   expect(marks).toEqual([{ present: true, reason: 'Present, phone not with them' }]);
+});
+
+it('opens an alert inside the Alerts tab, with a way back, and leaves the other tabs whole', async () => {
+  routes = {
+    'POST /auth/login': () => ({ status: 'AUTHENTICATED', tokens: pair }),
+    'GET /me': () => me(['STUDENT'], 'u-elif', 'Elif Demir'),
+    'GET /me/schedule': () => [session()],
+    'GET /me/notifications/unread-count': () => ({ unread: 1 }),
+    'GET /me/notifications': () => ({
+      items: [
+        {
+          id: 'n1',
+          type: 'REVIEW_DECIDED',
+          title: 'Attendance approved',
+          body: 'COMP4902, 9 Nov, 09:00. Reason: Was in class',
+          refs: { recordId: 'rec1', sessionId: record.sessionId },
+          readAt: null,
+          createdAt: minutes(-5),
+        },
+      ],
+      nextCursor: null,
+    }),
+    'POST /me/notifications/n1/read': () => undefined,
+    'GET /me/attendance/records': () => ({ items: [record], nextCursor: null }),
+    'GET /me/attendance/records/rec1': () => ({
+      ...record,
+      status: 'MANUALLY_APPROVED',
+      evidence: [],
+      reviews: [{ decision: 'APPROVED', reason: 'Was in class', reviewerUserId: 'u-kaya', decidedAt: minutes(-6) }],
+    }),
+    'GET /me/attendance': () => [
+      { courseId: 'c1', courseCode: 'COMP4902', courseTitle: 'Graduation Project', counts: { MANUALLY_APPROVED: 1 }, attendanceRatio: 1 },
+    ],
+    'GET /sessions/0193a5f0-1111-7aaa-8bbb-000000000001': () => session(),
+    'POST /auth/logout': () => undefined,
+  };
+
+  await auth.setOnboarded();
+  await start();
+  await fireEvent.changeText(await screen.findByLabelText('Institutional e-mail', {}, { timeout: 5000 }), 'elif@ogr.demo.edu.tr');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'Pruvision2026');
+  await fireEvent.press(screen.getByText('Sign in'));
+  await screen.findByLabelText('COMP4902 Graduation Project, live', {}, { timeout: 5000 });
+
+  // S07 → S06, before the Attendance tab was ever opened.
+  await fireEvent.press(screen.getByLabelText('Alerts, 1 new'));
+  await fireEvent.press(await screen.findByText('Attendance approved', {}, { timeout: 5000 }));
+  expect(await screen.findByText('Approved by your instructor', {}, { timeout: 5000 })).toBeTruthy();
+  expect(requests).toContain('POST /me/notifications/n1/read');
+
+  // The record is on top of the list of alerts, not alone in another tab.
+  expect(testRouter.canGoBack()).toBe(true);
+  await testRouter.back();
+  expect(await screen.findByText('Attendance approved')).toBeTruthy();
+
+  // S05 still opens on its list.
+  await fireEvent.press(screen.getByLabelText('Attendance'));
+  expect(await screen.findByText('All courses', {}, { timeout: 5000 })).toBeTruthy();
+  expect(screen.getByText('COMP4902 Graduation Project')).toBeTruthy();
+});
+
+it('leaves nothing behind the tabs after switching role in Settings', async () => {
+  routes = {
+    'POST /auth/login': () => ({ status: 'AUTHENTICATED', tokens: pair }),
+    'GET /me': () => me(['STUDENT', 'INSTRUCTOR'], 'u-deniz', 'Deniz Aksoy'),
+    'GET /me/schedule': () => [session()],
+    'GET /me/notifications/unread-count': () => ({ unread: 0 }),
+    'GET /me/attendance/records': () => ({ items: [record], nextCursor: null }),
+    'GET /sessions': () => [],
+    'GET /review-queue': () => ({ items: [], nextCursor: null }),
+    'POST /auth/logout': () => undefined,
+  };
+
+  await auth.setOnboarded();
+  await start();
+  await fireEvent.changeText(await screen.findByLabelText('Institutional e-mail', {}, { timeout: 5000 }), 'deniz@demo.edu.tr');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'Pruvision2026');
+  await fireEvent.press(screen.getByText('Sign in'));
+
+  // Two roles in one membership: M03, then S01 as a student.
+  await fireEvent.press(await screen.findByText('Student', {}, { timeout: 5000 }));
+  await screen.findByLabelText('COMP4902 Graduation Project, live', {}, { timeout: 5000 });
+
+  // Account → Switch account → Instructor.
+  await fireEvent.press(screen.getByLabelText('Account'));
+  await fireEvent.press(await screen.findByText('Switch account', {}, { timeout: 5000 }));
+  await fireEvent.press(await screen.findByText('Instructor', {}, { timeout: 5000 }));
+
+  // I01 is the only screen: no Account sheet underneath to fall back to.
+  await screen.findAllByText('Sessions', {}, { timeout: 5000 });
+  expect(testRouter.canGoBack()).toBe(false);
 });

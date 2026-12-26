@@ -44,13 +44,14 @@ export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => call(api.GET('/api/v1/me')) });
 }
 
-/** Own sessions as student or instructor (S01, S02). */
+/** The lectures the person attends as a student (S01, S02). */
 export function useMySchedule(from: Date, to: Date, refetchInterval?: number) {
   const f = from.toISOString();
   const t = to.toISOString();
   return useQuery({
     queryKey: keys.schedule(f, t),
-    queryFn: () => call(api.GET('/api/v1/me/schedule', { params: { query: { from: f, to: t } } })),
+    // The student screens show the lectures attended, not the ones the same person teaches.
+    queryFn: () => call(api.GET('/api/v1/me/schedule', { params: { query: { from: f, to: t, as: 'STUDENT' } } })),
     refetchInterval,
   });
 }

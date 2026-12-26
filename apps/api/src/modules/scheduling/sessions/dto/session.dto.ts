@@ -9,6 +9,7 @@ import {
   IsUUID,
   Length,
 } from 'class-validator';
+import { ToBoolean } from '../../../../shared/http/to-boolean.js';
 
 const SESSION_STATES = [
   'SCHEDULED',
@@ -30,6 +31,17 @@ export class SessionRangeQuery {
   @Type(() => Date)
   @IsDate()
   to: Date;
+}
+
+export class MyScheduleQuery extends SessionRangeQuery {
+  /**
+   * One side only, for a person who both teaches and studies here: the
+   * lectures they attend (`STUDENT`) or the ones they teach (`INSTRUCTOR`).
+   */
+  @ApiPropertyOptional({ enum: ['STUDENT', 'INSTRUCTOR'] })
+  @IsOptional()
+  @IsIn(['STUDENT', 'INSTRUCTOR'])
+  as?: 'STUDENT' | 'INSTRUCTOR';
 }
 
 export class ListSessionsQuery extends SessionRangeQuery {
@@ -80,7 +92,7 @@ export class UpdateSessionDto {
 export class GenerateSessionsQuery {
   /** Only report what would be created. */
   @IsOptional()
-  @Type(() => Boolean)
+  @ToBoolean()
   @IsBoolean()
   dryRun?: boolean;
 }

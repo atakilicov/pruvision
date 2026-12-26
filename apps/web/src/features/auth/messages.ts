@@ -1,4 +1,5 @@
 import type { Problem } from '@/lib/api/problem';
+import { formatTime } from '@/lib/format';
 
 /** What the person can do about a failed sign-in (codes from the API, UC-01). */
 export function signInMessage(problem: Problem): string {
@@ -7,10 +8,7 @@ export function signInMessage(problem: Problem): string {
       return 'E-mail or password is incorrect.';
     case 'ACCOUNT_LOCKED': {
       const until = problem.details?.lockedUntil;
-      const time =
-        typeof until === 'string'
-          ? new Date(until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-          : null;
+      const time = typeof until === 'string' ? formatTime(until) : null;
       return time
         ? `Too many failed attempts. You can try again at ${time}.`
         : 'Too many failed attempts. Try again in 15 minutes.';

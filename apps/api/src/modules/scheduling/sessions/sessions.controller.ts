@@ -18,7 +18,7 @@ import {
   CancelSessionDto,
   GenerateSessionsQuery,
   ListSessionsQuery,
-  SessionRangeQuery,
+  MyScheduleQuery,
   StartSessionDto,
   UpdateSessionDto,
 } from './dto/session.dto.js';
@@ -47,9 +47,12 @@ export class SessionsController {
   @Get('me/schedule')
   @Roles(STUDENT, INSTRUCTOR)
   async mySchedule(
-    @Query() query: SessionRangeQuery,
+    @Query() query: MyScheduleQuery,
   ): Promise<SessionResponse[]> {
-    return (await this.sessions.mySchedule(query)).map(SessionResponse.from);
+    const { as, ...range } = query;
+    return (await this.sessions.mySchedule(range, as)).map(
+      SessionResponse.from,
+    );
   }
 
   /** Admins: all sessions; instructors: sessions of their courses (max. 62 days). */

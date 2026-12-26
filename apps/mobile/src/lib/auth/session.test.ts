@@ -152,6 +152,87 @@ it('keeps the session when the refresh fails for lack of network', async () => {
   expect(session.getState().phase).toBe('signedIn');
 });
 
+it('keeps the session when the refresh is rate limited, and tries again after a pause', async () => {
+  let limited = true;
+  respond = (c) => {
+    if (c.path === '/api/v1/auth/login') return { status: 200, body: { status: 'AUTHENTICATED', tokens: pair(1) } };
+    if (c.path === '/api/v1/auth/refresh')
+      return limited ? { status: 429, body: { status: 429, code: 'TOO_MANY_REQUESTS' } } : { status: 200, body: pair(2) };
+    return { status: 200, body: me(['STUDENT']) };
+  };
+  await session.signIn('elif@ogr.demo.edu.tr', 'Pruvision2026');
+  const later = Date.now() + 20 * 60_000;
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+
+  expect(await session.accessToken()).toBeNull();
+  expect(session.getState()).toMatchObject({ phase: 'signedIn', notice: null });
+  expect(mockStore.get('pv.refresh')).toBe('refresh-1');
+
+  // Not again with every request while the limit lasts.
+  limited = false;
+  expect(await session.accessToken()).toBeNull();
+  expect(calls.filter((c) => c.path === '/api/v1/auth/refresh')).toHaveLength(1);
+
+  clock.mockReturnValue(later + 11_000);
+  expect(await session.accessToken()).toBe('access-2');
+  expect(mockStore.get('pv.refresh')).toBe('refresh-2');
+});
+
+it('ends the session when the account may no longer be used', async () => {
+  respond = (c) => {
+    if (c.path === '/api/v1/auth/login') return { status: 200, body: { status: 'AUTHENTICATED', tokens: pair(1) } };
+    if (c.path === '/api/v1/auth/refresh') return { status: 403, body: { status: 403, code: 'ACCOUNT_DISABLED' } };
+    return { status: 200, body: me(['STUDENT']) };
+  };
+  await session.signIn('elif@ogr.demo.edu.tr', 'Pruvision2026');
+  expireAccessToken();
+
+  expect(await session.accessToken()).toBeNull();
+  expect(session.getState().phase).toBe('signedOut');
+});
+
+it('stays signed out until the person and the membership are known', async () => {
+  const phases: string[] = [];
+  const stop = session.subscribe(() => phases.push(`${session.getState().phase}:${session.getState().mode}`));
+  respond = (c) =>
+    c.path === '/api/v1/auth/login'
+      ? { status: 200, body: { status: 'AUTHENTICATED', tokens: pair(1) } }
+      : { status: 200, body: me(['STUDENT']) };
+
+  await session.signIn('elif@ogr.demo.edu.tr', 'Pruvision2026');
+  stop();
+
+  // No "signed in without a role" in between: M03 would show for a moment.
+  expect(phases).toEqual(['signedIn:STUDENT']);
+});
+
+it('signs out to move the phone link when switching to a student membership bound elsewhere', async () => {
+  const student = { scope: 'INSTITUTION', institutionId: 'i2', institutionName: 'Işık', roles: ['STUDENT'], platformRoles: [] };
+  const instructor = { scope: 'INSTITUTION', institutionId: 'i1', institutionName: 'Demo', roles: ['INSTRUCTOR'], platformRoles: [] };
+  respond = (c) => {
+    if (c.path === '/api/v1/auth/login')
+      return { status: 200, body: { status: 'CONTEXT_SELECTION_REQUIRED', selectionToken: 'sel', contexts: [instructor, student] } };
+    if (c.path === '/api/v1/auth/select-context') return { status: 200, body: pair(1) };
+    if (c.path === '/api/v1/auth/switch-context') return { status: 409, body: { status: 409, code: 'DEVICE_BINDING_CONFLICT' } };
+    if (c.path === '/api/v1/auth/logout') return { status: 204 };
+    return { status: 200, body: me(['INSTRUCTOR']) };
+  };
+  await session.signIn('kaya@demo.edu.tr', 'Pruvision2026');
+  await session.choose('i1', 'INSTRUCTOR');
+
+  await expect(session.choose('i2', 'STUDENT')).rejects.toMatchObject({ code: 'DEVICE_BINDING_CONFLICT' });
+  expect(session.getState().phase).toBe('signedIn');
+
+  // Confirmed: switch-context cannot rebind, so the next sign-in does.
+  await session.choose('i2', 'STUDENT', true);
+  expect(session.getState()).toMatchObject({ phase: 'signedOut', notice: expect.stringContaining('Sign in again') });
+  expect(calls.filter((c) => c.path === '/api/v1/auth/switch-context')).toHaveLength(1);
+
+  calls.length = 0;
+  await session.signIn('Kaya@demo.edu.tr', 'Pruvision2026');
+  expect(sent('/auth/login')?.body).toMatchObject({ rebindDevice: true });
+});
+
 it('does not bring a session back that a failed refresh ended during sign-in', async () => {
   respond = (c) => {
     if (c.path === '/api/v1/auth/login') return { status: 200, body: { status: 'AUTHENTICATED', tokens: pair(1, 0) } };

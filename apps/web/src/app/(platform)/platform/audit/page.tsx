@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { EmptyState, Muted, PageHeader, Table } from '@/components/ui/primitives';
 import { platformAudit } from '@/features/platform/queries';
+import { formatDateTime } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Platform audit log' };
 
@@ -27,12 +28,7 @@ export default async function PlatformAuditPage({ searchParams }: PageProps<'/pl
           {page.items.map((e) => (
             <tr key={e.id}>
               <td>
-                <Muted>
-                  {new Date(e.occurredAt).toLocaleString('en-GB', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </Muted>
+                <Muted>{formatDateTime(e.occurredAt)}</Muted>
               </td>
               <td>{readable(e.action)}</td>
               <td>

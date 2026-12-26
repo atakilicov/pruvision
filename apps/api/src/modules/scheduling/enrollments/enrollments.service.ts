@@ -50,7 +50,7 @@ export class EnrollmentsService {
   ): Promise<EnrollmentView[]> {
     const institutionId = this.tenant.institutionId;
     await this.courses.requireManageable(courseId);
-    const invalid = await this.members.missingActive(
+    const invalid = await this.members.missingWithRole(
       institutionId,
       studentUserIds,
       'STUDENT',
@@ -58,7 +58,7 @@ export class EnrollmentsService {
     if (invalid.length > 0) {
       throw DomainError.invalid(
         'NOT_A_STUDENT',
-        'Some users are not active students',
+        'Some users are not students of this institution',
         {
           userIds: invalid,
         },

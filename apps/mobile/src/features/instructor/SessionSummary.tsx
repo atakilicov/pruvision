@@ -44,7 +44,8 @@ export function SessionSummary({ session }: { session: ClassSession }) {
               title={r.studentName ?? r.memberNumber ?? 'Student'}
               subtitle={`${r.validWindowCount} of ${held} windows`}
               right={<Badge label="In review" tone="orange" />}
-              onPress={() => router.push(`/review/${r.recordId}`)}
+              // In this tab's stack: opened in the Review tab it would be that tab's only screen.
+              onPress={() => router.push(`/sessions/record/${r.recordId}`)}
             />
           ))}
           {review.length > 3 ? (

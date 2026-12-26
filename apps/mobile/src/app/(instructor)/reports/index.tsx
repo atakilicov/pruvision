@@ -12,9 +12,14 @@ import { useCoursePicker } from '@/features/instructor/CoursePicker';
 import { api, authHeaders, call } from '@/lib/api/client';
 import { describeError } from '@/lib/api/problem';
 import { useCourseReport, type CourseReport } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { percent, shortDay, startOfWeek } from '@/lib/format';
 
+// Shown again (tab chosen, a detail closed): what is stale is read again.
+const ON_FOCUS = [['course']] as const;
+
 export default function Reports() {
+  useRefreshOnFocus(ON_FOCUS);
   const { courses, course, picker } = useCoursePicker();
   const report = useCourseReport(course?.id);
 

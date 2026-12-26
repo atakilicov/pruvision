@@ -14,7 +14,7 @@ import {
   Table,
   Toolbar,
 } from '@/components/ui/primitives';
-import { listTerms } from '@/features/courses/queries';
+import { defaultTerm, listTerms } from '@/features/courses/queries';
 import { requestExport } from '@/features/reports/actions';
 import { institutionReport } from '@/features/reports/queries';
 import { percent, ReportsTabs } from '@/features/reports/tabs';
@@ -31,7 +31,7 @@ const FORMATS = [
 export default async function ReportsPage({ searchParams }: PageProps<'/reports'>) {
   const params = await searchParams;
   const terms = await listTerms();
-  const termId = typeof params.term === 'string' ? params.term : terms[0]?.id;
+  const termId = typeof params.term === 'string' ? params.term : defaultTerm(terms)?.id;
   const report = await institutionReport(termId);
   const term = terms.find((t) => t.id === termId);
 

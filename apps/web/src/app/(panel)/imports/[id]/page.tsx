@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ActionButton } from '@/components/ui/action-button';
+import { AutoRefresh } from '@/components/ui/auto-refresh';
 import {
   Actions,
   BackLink,
@@ -46,7 +47,7 @@ export default async function ImportPage({ params, searchParams }: PageProps<'/i
 
   return (
     <>
-      {busy && <meta httpEquiv="refresh" content="2" />}
+      {busy && <AutoRefresh seconds={2} />}
       <BackLink href="/imports">Data import</BackLink>
       <PageHeader
         title="Data import"

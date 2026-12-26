@@ -6,10 +6,14 @@ import { router } from 'expo-router';
 import { EmptyState, Group, QueryView, Screen } from '@/components/ui';
 import { AttendanceSummary, CourseRow } from '@/features/student/CourseAttendance';
 import { overall } from '@/features/student/course-stats';
-import { useMyAttendance } from '@/lib/api/queries';
+import { keys, useMyAttendance } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
+
+const ON_FOCUS = [keys.myAttendance] as const;
 
 export default function Attendance() {
   const courses = useMyAttendance();
+  useRefreshOnFocus(ON_FOCUS);
   return (
     <Screen title="Attendance" refreshing={courses.isRefetching} onRefresh={() => void courses.refetch()}>
       <QueryView query={courses}>
@@ -18,7 +22,7 @@ export default function Attendance() {
             <EmptyState icon="school-outline" title="No courses yet" message="Courses you are enrolled in appear here." />
           ) : (
             <>
-              <AttendanceSummary counts={overall(list)} caption="This term" />
+              <AttendanceSummary counts={overall(list)} caption="All courses" />
               <Group
                 header="Courses"
                 footer="Classes counted are verified or approved ones out of those evaluated. Classes in review wait for your instructor and can still be approved."

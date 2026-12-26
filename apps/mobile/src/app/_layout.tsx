@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo } from 'react';
-import { useColorScheme } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { AppState, useColorScheme } from 'react-native';
 
 import { useColors } from '@/components/ui/theme';
 import { ApiError } from '@/lib/api/problem';
@@ -13,6 +13,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 15_000,
+      // As before the app's focus was reported (below): polling goes on for as
+      // long as the system lets the app run, e.g. a Mobile Master behind another app.
+      refetchIntervalInBackground: true,
       // Client errors do not get better by retrying.
       retry: (count, error) =>
         count < 2 && !(error instanceof ApiError && !error.isNetwork && error.problem.status < 500),
@@ -35,12 +38,30 @@ export default function RootLayout() {
   }, [dark, c]);
 
   useEffect(() => {
-    void session.restore();
+    void session.ensureRestored();
+  }, []);
+
+  // React Query refetches what is stale when its "window" gets the focus; on a
+  // phone that is the app coming back to the front.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
     if (s.phase === 'signedOut') queryClient.clear();
   }, [s.phase]);
+
+  // Query keys carry no institution: after switching, nothing of the previous
+  // one may show (or be written back by a request still in flight).
+  const institution = useRef(s.institutionId);
+  useEffect(() => {
+    if (institution.current && s.institutionId && institution.current !== s.institutionId) {
+      void queryClient.cancelQueries();
+      queryClient.clear();
+    }
+    institution.current = s.institutionId;
+  }, [s.institutionId]);
 
   if (s.phase === 'loading') return null;
 
@@ -71,6 +92,7 @@ export default function RootLayout() {
               name="broadcast/[id]"
               options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
             />
+            <Stack.Screen name="device-setup" options={{ presentation: 'modal' }} />
           </Stack.Protected>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="settings" options={{ presentation: 'modal' }} />

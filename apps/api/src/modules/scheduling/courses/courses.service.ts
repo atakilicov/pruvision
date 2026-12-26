@@ -127,7 +127,13 @@ export class CoursesService {
   async setInstructors(id: string, userIds: string[]): Promise<CourseView> {
     const institutionId = this.tenant.institutionId;
     const course = await this.requireManageable(id);
-    await this.assertInstructors(institutionId, userIds);
+    // Only people being added are checked: a course whose instructor was
+    // deactivated later can still be saved, with or without that person.
+    const assigned = new Set(course.instructors.map((i) => i.userId));
+    await this.assertInstructors(
+      institutionId,
+      userIds.filter((userId) => !assigned.has(userId)),
+    );
     await this.courses.replaceInstructors(id, userIds);
     await this.audit.record({
       institutionId,
@@ -144,7 +150,7 @@ export class CoursesService {
     institutionId: string,
     userIds: string[],
   ): Promise<void> {
-    const invalid = await this.members.missingActive(
+    const invalid = await this.members.missingWithRole(
       institutionId,
       userIds,
       'INSTRUCTOR',
@@ -152,7 +158,7 @@ export class CoursesService {
     if (invalid.length > 0) {
       throw DomainError.invalid(
         'NOT_AN_INSTRUCTOR',
-        'Some users are not active instructors',
+        'Some users are not instructors of this institution',
         { userIds: invalid },
       );
     }

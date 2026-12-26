@@ -14,6 +14,7 @@ export function ReasonSheet({
   message,
   confirmLabel,
   destructive,
+  minLength = 1,
   onCancel,
   onConfirm,
 }: {
@@ -22,8 +23,11 @@ export function ReasonSheet({
   message?: string;
   confirmLabel: string;
   destructive?: boolean;
+  /** Shortest reason the server accepts (3 for reviews). */
+  minLength?: number;
   onCancel: () => void;
-  onConfirm: (reason: string) => Promise<void> | void;
+  /** Answer `false` when nothing was saved: the sheet then keeps what was typed. */
+  onConfirm: (reason: string) => Promise<void | boolean> | void | boolean;
 }) {
   const c = useColors();
   const [reason, setReason] = useState('');
@@ -57,14 +61,13 @@ export function ReasonSheet({
             <Button
               title={confirmLabel}
               kind={destructive ? 'destructive' : 'primary'}
-              disabled={reason.trim().length === 0}
+              disabled={reason.trim().length < minLength}
               busy={busy}
               style={{ flex: 1 }}
               onPress={async () => {
                 setBusy(true);
                 try {
-                  await onConfirm(reason.trim());
-                  setReason('');
+                  if ((await onConfirm(reason.trim())) !== false) setReason('');
                 } finally {
                   setBusy(false);
                 }

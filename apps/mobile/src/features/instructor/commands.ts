@@ -2,7 +2,7 @@
 // (If-Match); a concurrent change answers 412 and the screen reloads.
 
 import type { Schema } from '@pruvision/contracts';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { api, call } from '@/lib/api/client';
@@ -43,11 +43,36 @@ export function useSessionCommands(session: ClassSession | undefined) {
   };
 }
 
+/**
+ * A decision changed these records: the review queue, the class list and the
+ * live counts of their sessions, and the report of their courses are stale.
+ */
+export function invalidateDecided(
+  qc: QueryClient,
+  records: { recordId: string; sessionId: string; courseId?: string | null }[],
+) {
+  void qc.invalidateQueries({ queryKey: ['review-queue'] });
+  for (const recordId of new Set(records.map((r) => r.recordId))) {
+    void qc.invalidateQueries({ queryKey: keys.record(recordId) });
+  }
+  for (const sessionId of new Set(records.map((r) => r.sessionId))) {
+    void qc.invalidateQueries({ queryKey: keys.sessionRecords(sessionId) });
+    void qc.invalidateQueries({ queryKey: keys.live(sessionId) });
+  }
+  for (const courseId of new Set(records.map((r) => r.courseId))) {
+    if (courseId) void qc.invalidateQueries({ queryKey: keys.courseReport(courseId) });
+  }
+}
+
 /** I09: mark one student present or absent by hand, with a reason. */
 export function useMarkRecord() {
   const qc = useQueryClient();
   return useCallback(
-    async (record: { recordId: string; sessionId: string; version: number }, present: boolean, reason: string) => {
+    async (
+      record: { recordId: string; sessionId: string; courseId?: string | null; version: number },
+      present: boolean,
+      reason: string,
+    ) => {
       try {
         return await call(
           api.POST('/api/v1/records/{id}/marks', {
@@ -56,10 +81,7 @@ export function useMarkRecord() {
           }),
         );
       } finally {
-        void qc.invalidateQueries({ queryKey: keys.sessionRecords(record.sessionId) });
-        void qc.invalidateQueries({ queryKey: keys.record(record.recordId) });
-        void qc.invalidateQueries({ queryKey: keys.live(record.sessionId) });
-        void qc.invalidateQueries({ queryKey: ['review-queue'] });
+        invalidateDecided(qc, [record]);
       }
     },
     [qc],

@@ -35,6 +35,7 @@ test.describe('Institution Admin screens (W03–W10)', () => {
   test('builds a term, room, course and timetable, and previews generation (W04, UC-12)', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const id = suffix();
     await signInAsAdmin(page);
     await openSection(page, 'Courses & timetables');
@@ -76,42 +77,83 @@ test.describe('Institution Admin screens (W03–W10)', () => {
     await page.getByRole('button', { name: 'Save instructors' }).click();
     await expect(page.getByText('Instructors saved.')).toBeVisible();
 
-    const addSlot = async () => {
-      await page.getByRole('button', { name: 'Add slot' }).click();
-      const slot = page.getByRole('dialog', { name: 'Add a weekly slot' });
-      await slot.getByLabel('Day').selectOption({ label: 'Monday' });
-      await slot.getByLabel('Room').selectOption({ label: `R-${id}` });
-      await slot.getByLabel('Instructor').selectOption({ label: 'Dr. Mehmet Kaya' });
-      await slot.getByRole('button', { name: 'Add slot' }).click();
-      return slot;
-    };
-    await expect(await addSlot()).toBeHidden();
+    // A day's "+" opens the sheet with that day chosen; the only instructor is preselected.
+    await page.getByRole('button', { name: 'Add a lecture on Monday' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add lectures' });
+    await expect(sheet.getByRole('checkbox', { name: 'Monday' })).toBeChecked();
+    await sheet.getByLabel('Room').selectOption({ label: `R-${id}` });
+    await expect(sheet.getByLabel('Instructor')).toHaveValue(/.+/);
+    await sheet.getByRole('button', { name: 'Add lecture' }).click();
+    await expect(sheet).toBeHidden();
     await expect(page.getByRole('region', { name: 'Mon' })).toContainText(`R-${id}`);
-    // UC-12 3a: the same time again overlaps in the room and for the instructor.
-    const conflict = await addSlot();
-    await expect(conflict.getByRole('alert')).toContainText(
-      `This overlaps with T${id} on Monday 09:00–09:50`,
-    );
-    await conflict.getByRole('button', { name: 'Cancel' }).click();
+    // UC-12 3a: the same time again overlaps in the room and for the instructor
+    // (a new lecture starts from the last one's room and time).
+    await page.getByRole('button', { name: 'Add a lecture on Monday' }).click();
+    await expect(sheet.getByRole('alert')).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Add lecture' }).click();
+    await expect(sheet.getByRole('alert')).toContainText(`This overlaps with T${id} on Monday 09:00–09:50`);
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
 
-    // Editing moves the slot; too short a slot is explained.
-    await page.getByRole('button', { name: 'Edit' }).click();
-    const edit = page.getByRole('dialog', { name: 'Edit slot' });
-    await edit.getByLabel('Day').selectOption({ label: 'Tuesday' });
+    // Several days at once, with a length chip.
+    await page.getByRole('button', { name: 'Add lectures' }).click();
+    await sheet.getByRole('checkbox', { name: 'Wednesday' }).check();
+    await sheet.getByRole('checkbox', { name: 'Friday' }).check();
+    await sheet.getByLabel('Starts').fill('13:00');
+    await sheet.getByRole('button', { name: '1 h 20' }).click();
+    await expect(sheet.getByLabel('Ends')).toHaveValue('14:20');
+    await page.screenshot({ path: 'e2e/screenshots/w04-lecture-sheet.png' });
+    await sheet.getByRole('button', { name: 'Add 2 lectures' }).click();
+    await expect(page.getByText('2 lectures added.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Wed' })).toContainText('13:00–14:20');
+    await expect(page.getByRole('region', { name: 'Fri' })).toContainText('13:00–14:20');
+
+    // A lecture opens the same sheet to move it; too short a lecture is explained.
+    await page.getByRole('button', { name: /^Monday 09:00–09:50/ }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit lecture' });
+    await edit.getByRole('radio', { name: 'Tuesday' }).check();
     await edit.getByLabel('Starts').fill('10:00');
+    await expect(edit.getByLabel('Ends')).toHaveValue('10:50');
     await edit.getByLabel('Ends').fill('10:02');
-    await edit.getByRole('button', { name: 'Save slot' }).click();
+    await edit.getByRole('button', { name: 'Save lecture' }).click();
     await expect(edit.getByText(/Too short: .* at least 4 minutes/)).toBeVisible();
     await edit.getByLabel('Ends').fill('10:50');
-    await edit.getByRole('button', { name: 'Save slot' }).click();
+    await edit.getByRole('button', { name: 'Save lecture' }).click();
     await expect(edit).toBeHidden();
     await expect(page.getByRole('region', { name: 'Tue' })).toContainText(`R-${id}`);
+    await expect(page.getByRole('region', { name: 'Mon' })).not.toContainText(`R-${id}`);
     await expect(page.getByRole('heading', { name: 'Upcoming sessions' })).toBeVisible();
     await page.screenshot({ path: 'e2e/screenshots/w04-course.png', fullPage: true });
 
-    await page.getByRole('region', { name: 'Tue' }).getByRole('link').click();
+    // Delete asks first, inside the sheet.
+    await page.getByRole('button', { name: /^Friday 13:00–14:20/ }).click();
+    await edit.getByRole('button', { name: 'Delete', exact: true }).click();
+    await edit.getByRole('button', { name: 'Delete lecture' }).click();
+    await expect(page.getByText('Lecture deleted.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Fri' })).not.toContainText('13:00–14:20');
+
+    await page.goto('/courses/rooms');
+    await page.getByRole('link', { name: `R-${id}` }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Room R-${id}`);
+    // The page opens on the term running today; the lectures are in the term made above.
+    await page.getByLabel('Term').selectOption({ label: `Spring ${id}` });
     await expect(page.getByRole('region', { name: 'Tue' })).toContainText(`T${id}`);
+
+    // A new course can bring its first weekly lectures.
+    await page.goto('/courses');
+    await page.getByRole('button', { name: 'New course' }).click();
+    const second = page.getByRole('dialog', { name: 'New course' });
+    await second.getByLabel('Term').selectOption({ label: `Spring ${id}` });
+    await second.getByLabel('Code').fill(`U${id}`);
+    await second.getByLabel('Title').fill('Lectures Up Front');
+    await second.getByRole('checkbox', { name: 'Dr. Mehmet Kaya' }).check();
+    await second.getByRole('checkbox', { name: 'Thu' }).check();
+    await second.getByLabel('Lectures start').fill('15:00');
+    await second.getByLabel('Length').selectOption({ label: '1 hour 20 minutes' });
+    await second.getByLabel('Lecture room').selectOption({ label: `R-${id}` });
+    await second.getByRole('button', { name: 'Create course' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`U${id} · Lectures Up Front`);
+    await expect(page.getByRole('region', { name: 'Thu' })).toContainText('15:00–16:20');
+    await expect(page.getByRole('region', { name: 'Thu' })).toContainText('Instructor’s phone');
 
     await page.goto('/courses/terms');
     await page.getByRole('link', { name: `Spring ${id}` }).click();

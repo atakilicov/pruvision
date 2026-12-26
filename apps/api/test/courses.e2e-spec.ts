@@ -283,6 +283,53 @@ describe('Terms, courses and enrolments API (e2e, UC-12)', () => {
     ).toBe(2);
   });
 
+  it('accepts invited members as instructors and students, but not deactivated ones', async () => {
+    // People a SIS synchronisation adds stay INVITED until they set a password.
+    const { tid, admin } = await tenant();
+    const invited = (roles: ('INSTRUCTOR' | 'STUDENT')[]) =>
+      fx.user({ memberships: [{ institutionId: tid, roles, status: 'INVITED' }] });
+    const teacher = await invited(['INSTRUCTOR']);
+    const student = await invited(['STUDENT']);
+    const gone = await fx.user({
+      memberships: [{ institutionId: tid, roles: ['INSTRUCTOR'], status: 'INACTIVE' }],
+    });
+    const term = (
+      await http()
+        .post('/api/v1/terms')
+        .set(admin)
+        .send({ name: 'Fall', startsOn: '2026-09-28', endsOn: '2027-01-15' })
+    ).body;
+    const course = (
+      await http()
+        .post('/api/v1/courses')
+        .set(admin)
+        .send({ termId: term.id, code: 'CSE2222', title: 'Synced' })
+    ).body;
+    const instructors = `/api/v1/courses/${course.id}/instructors`;
+    const saved = await http()
+      .put(instructors)
+      .set(admin)
+      .send({ userIds: [teacher.id] })
+      .expect(200);
+    expect(
+      saved.body.instructors.map((i: { userId: string }) => i.userId),
+    ).toEqual([teacher.id]);
+    const rejected = await http()
+      .put(instructors)
+      .set(admin)
+      .send({ userIds: [teacher.id, gone.id] })
+      .expect(422);
+    expect(rejected.body).toMatchObject({
+      code: 'NOT_AN_INSTRUCTOR',
+      details: { userIds: [gone.id] },
+    });
+    await http()
+      .post(`/api/v1/courses/${course.id}/enrollments`)
+      .set(admin)
+      .send({ studentUserIds: [student.id] })
+      .expect(200);
+  });
+
   it('isolates courses between institutions (NFR-S4)', async () => {
     const a = await tenant();
     const b = await tenant();

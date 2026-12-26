@@ -10,12 +10,16 @@ import { BluetoothHint } from '@/features/student/BluetoothHint';
 import { ClassRow } from '@/features/student/ClassRow';
 import { useNow } from '@/features/student/progress';
 import { UpNext } from '@/features/student/UpNext';
-import { useMe, useMyRecords, useMySchedule, type ClassSession } from '@/lib/api/queries';
+import { keys, useMe, useMyRecords, useMySchedule, type ClassSession } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { collector } from '@/lib/evidence/collector';
 import { addDays, longDay, sameDay, startOfDay } from '@/lib/format';
 
+const ON_FOCUS = [['schedule'], keys.myRecords()] as const;
+
 export default function Today() {
   const me = useMe();
+  useRefreshOnFocus(ON_FOCUS);
   const from = useMemo(() => startOfDay(new Date()), []);
   // Today and the coming week, for the next class when today is over.
   const schedule = useMySchedule(from, addDays(from, 8), 30_000);

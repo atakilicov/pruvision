@@ -112,6 +112,20 @@ export class SessionQueries {
     });
   }
 
+  /**
+   * System job, all institutions: lectures that are over and were never
+   * started (the instructor did not open a Mobile Master lecture, or the
+   * service was down for a whole Physical Master lecture).
+   */
+  neverStarted(now: Date, limit: number) {
+    return this.db.client.attendanceSession.findMany({
+      where: { state: 'SCHEDULED', endsAt: { lte: now } },
+      select: { id: true, institutionId: true },
+      orderBy: { endsAt: 'asc' },
+      take: limit,
+    });
+  }
+
   /** Physical Master sessions of a room that are not over (device schedule, api-design §8). */
   roomSessions(institutionId: string, roomId: string, from: Date, to: Date) {
     return this.db.client.attendanceSession.findMany({

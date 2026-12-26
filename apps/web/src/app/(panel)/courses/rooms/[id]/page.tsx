@@ -3,7 +3,7 @@ import { LinkSelect } from '@/components/ui/link-select';
 import Link from 'next/link';
 import { BackLink, Card, EmptyState, PageHeader, Toolbar } from '@/components/ui/primitives';
 import styles from '@/features/courses/courses.module.css';
-import { getRoom, listTerms } from '@/features/courses/queries';
+import { defaultTerm, getRoom, listTerms } from '@/features/courses/queries';
 import { TimetableGrid } from '@/features/courses/timetable-grid';
 import { listDevices } from '@/features/devices/queries';
 
@@ -14,7 +14,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<'/cou
   const { id } = await params;
   const query = await searchParams;
   const terms = await listTerms();
-  const termId = typeof query.term === 'string' ? query.term : terms[0]?.id;
+  const termId = typeof query.term === 'string' ? query.term : defaultTerm(terms)?.id;
   const [{ room, slots }, devices] = await Promise.all([getRoom(id, termId), listDevices()]);
   const device = devices.find((d) => d.roomId === id);
 

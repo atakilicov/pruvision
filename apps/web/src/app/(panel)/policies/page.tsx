@@ -3,6 +3,7 @@ import { Card, Muted, PageHeader, Table } from '@/components/ui/primitives';
 import { savePolicy } from '@/features/policies/actions';
 import { PolicyForm } from '@/features/policies/policy-form';
 import { loadPolicy } from '@/features/policies/queries';
+import { formatDateTime } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Policies' };
 
@@ -38,12 +39,7 @@ export default async function PoliciesPage() {
                     )}
                   </td>
                   <td>
-                    <Muted>
-                      {new Date(v.createdAt).toLocaleString('en-GB', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
-                    </Muted>
+                    <Muted>{formatDateTime(v.createdAt)}</Muted>
                   </td>
                 </tr>
               ))}

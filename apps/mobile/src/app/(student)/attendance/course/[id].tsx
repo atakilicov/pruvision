@@ -9,11 +9,15 @@ import { RECORD_STATUS } from '@/features/attendance/labels';
 import { AttendanceSummary } from '@/features/student/CourseAttendance';
 import { tally, weeklySlots } from '@/features/student/course-stats';
 import { useNow } from '@/features/student/progress';
-import { useMyAttendance, useMyRecords, useMySchedule } from '@/lib/api/queries';
+import { keys, useMyAttendance, useMyRecords, useMySchedule } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { addDays, day, startOfDay, startsIn, timeRange, weekday } from '@/lib/format';
+
+const ON_FOCUS = [keys.myAttendance] as const;
 
 export default function CourseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  useRefreshOnFocus(ON_FOCUS);
   const courses = useMyAttendance();
   const records = useMyRecords(id);
   const from = useMemo(() => startOfDay(new Date()), []);

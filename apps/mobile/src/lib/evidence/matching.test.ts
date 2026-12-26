@@ -1,6 +1,9 @@
 import {
+  awaitsStateChange,
+  cleanRssi,
   dedupeKey,
   isRecordingTime,
+  pausedAt,
   pickIdentifier,
   requeueAfter,
   retryDelay,
@@ -126,5 +129,37 @@ describe('wake-ups (Android alarms)', () => {
     expect(isRecordingTime([lecture], at('08:51'))).toBe(true);
     expect(isRecordingTime([{ ...lecture, state: 'ACTIVE' }], at('09:30'))).toBe(true);
     expect(isRecordingTime([{ ...lecture, state: 'ACTIVE' }], at('09:50'))).toBe(false);
+  });
+
+  it('keeps recording time through a pause, without taking evidence', () => {
+    const paused = { ...lecture, state: 'PAUSED' as const };
+    // The background service ends when recording time does; a pause must not end it.
+    expect(isRecordingTime([paused], at('09:15'))).toBe(true);
+    expect(isRecordingTime([paused], at('09:50'))).toBe(false);
+    expect(pausedAt([paused], at('09:15'))).toHaveLength(1);
+    expect(sessionsAt([paused], at('09:15'))).toHaveLength(0);
+    expect(shouldScan([paused], at('09:15'))).toBe(false);
+  });
+
+  it('reads the schedule faster while a start or a resume is due', () => {
+    expect(awaitsStateChange([lecture], at('08:50'))).toBe(false);
+    expect(awaitsStateChange([lecture], at('08:56'))).toBe(true);
+    expect(awaitsStateChange([{ ...lecture, state: 'PAUSED' }], at('09:15'))).toBe(true);
+    expect(awaitsStateChange([{ ...lecture, state: 'ACTIVE' }], at('09:15'))).toBe(false);
+    expect(awaitsStateChange([{ ...lecture, state: 'ENDED' }], at('09:15'))).toBe(false);
+  });
+});
+
+describe('cleanRssi', () => {
+  it('keeps readings the API accepts and leaves the others out', () => {
+    expect(cleanRssi(-67)).toBe(-67);
+    expect(cleanRssi(-127)).toBe(-127);
+    expect(cleanRssi(20)).toBe(20);
+    // iOS: 127 means "no reading".
+    expect(cleanRssi(127)).toBeUndefined();
+    expect(cleanRssi(-128)).toBeUndefined();
+    expect(cleanRssi(-60.5)).toBeUndefined();
+    expect(cleanRssi(null)).toBeUndefined();
+    expect(cleanRssi(undefined)).toBeUndefined();
   });
 });

@@ -18,17 +18,21 @@ import { AppState, Platform, type EventSubscription, type NativeEventSubscriptio
 import BleManager, { type Peripheral } from 'react-native-ble-manager';
 
 import { api, call } from '@/lib/api/client';
-import { ApiError, describeError } from '@/lib/api/problem';
+import { session } from '@/lib/auth/session';
+import { describeError } from '@/lib/api/problem';
 import type { ClassSession } from '@/lib/api/queries';
 import { readAdvertisement } from '@/lib/ble/encoding';
 import { evidenceScanOptions } from '@/lib/ble/layout';
 import { bleState, scanner, startBle } from '@/lib/ble/manager';
+import { requestBlePermissions } from '@/lib/ble/permissions';
 import { addDays, startOfDay } from '@/lib/format';
 
 import { withBackgroundTime } from '@modules/background-time';
 
 import { keepRecording, onBeat, scheduleWakeUps } from './background';
 import {
+  awaitsStateChange,
+  cleanRssi,
   dedupeKey,
   isRecordingTime,
   pickIdentifier,
@@ -39,6 +43,7 @@ import {
   wakeUps,
 } from './matching';
 import * as store from './store';
+import { upload } from './upload';
 
 type Outcome = Schema<'EvidenceOutcomeResponse'>;
 
@@ -107,6 +112,21 @@ class EvidenceCollector {
   // start() awaits several times; a stop() in between must win.
   private generation = 0;
 
+  constructor() {
+    // Signing out or switching person ends capture at once, whoever holds it:
+    // the background holder would otherwise keep the old user's ID and send
+    // their queue with the next person's token.
+    session.subscribe(() => {
+      if (!this.userId) return;
+      const { phase, userId, mode } = session.getState();
+      const otherPerson = userId !== null && userId !== this.userId;
+      if (phase === 'signedOut' || otherPerson || (phase === 'signedIn' && mode !== null && mode !== 'STUDENT')) {
+        this.holders.clear();
+        void this.stop();
+      }
+    });
+  }
+
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -139,10 +159,11 @@ class EvidenceCollector {
     this.set({ running: true });
 
     await store.prune();
-    for (const r of await store.recentIdentifiers(userId)) {
-      this.seen.set(dedupeKey(r.sessionId, r.identifier), r.at);
-    }
-    this.sessions = await store.loadSchedule(userId);
+    const recent = await store.recentIdentifiers(userId);
+    const saved = await store.loadSchedule(userId);
+    if (generation !== this.generation) return;
+    for (const r of recent) this.seen.set(dedupeKey(r.sessionId, r.identifier), r.at);
+    this.sessions = saved;
     await this.countPending();
 
     const allowed = await startBle(AppState.currentState === 'active');
@@ -179,6 +200,8 @@ class EvidenceCollector {
           this.scheduleAt = 0;
           void this.step();
           void this.flush(true);
+          // Back from system settings, where Bluetooth may have been allowed meanwhile.
+          if (this.state.permission === 'denied') void this.recheckPermission();
         }
       }),
     );
@@ -205,12 +228,17 @@ class EvidenceCollector {
     this.set({ running: false, scanning: false, inProgress: [], pending: 0 });
   }
 
-  /** Asks for Bluetooth again after the student allowed it in Settings. */
+  /** Starts again with Bluetooth after the student allowed it in Settings. */
   async retryPermission() {
     if (!this.userId) return;
     const userId = this.userId;
     await this.stop();
     await this.start(userId);
+  }
+
+  /** Only checks: asking here would put the system dialog up on every return to the app. */
+  private async recheckPermission() {
+    if (await requestBlePermissions(false).catch(() => false)) await this.retryPermission();
   }
 
   /** Re-reads the schedule now, e.g. after pull-to-refresh. */
@@ -241,10 +269,8 @@ class EvidenceCollector {
     this.stepping = true;
     try {
       const now = Date.now();
-      const waiting = this.sessions.some(
-        (s) => s.state === 'SCHEDULED' && Date.parse(s.startsAt) - 5 * 60_000 <= now && now <= Date.parse(s.endsAt),
-      );
-      const every = waiting ? 20_000 : this.foreground ? 60_000 : 5 * 60_000;
+      // A start or a resume is due: the phone must notice it within seconds.
+      const every = awaitsStateChange(this.sessions, now) ? 20_000 : this.foreground ? 60_000 : 5 * 60_000;
       // Not awaited: a slow request must not hold up scanning.
       if (now - this.scheduleAt > every && !this.loadingSchedule) {
         this.loadingSchedule = true;
@@ -295,17 +321,24 @@ class EvidenceCollector {
   private async loadSchedule() {
     const userId = this.userId;
     if (!userId) return;
+    const generation = this.generation;
     const today = startOfDay(new Date());
     try {
       // A week ahead: the wake-up alarms come from this list (lib/evidence/background.ts).
-      this.sessions = await call(
+      const sessions = await call(
         api.GET('/api/v1/me/schedule', {
-          params: { query: { from: addDays(today, -1).toISOString(), to: addDays(today, 8).toISOString() } },
+          params: {
+            // Only lectures attended: evidence for a lecture the same person teaches would be refused.
+            query: { from: addDays(today, -1).toISOString(), to: addDays(today, 8).toISOString(), as: 'STUDENT' },
+          },
         }),
       );
+      // Stopped or another person meanwhile: the answer may be theirs.
+      if (generation !== this.generation || !sameUser(userId)) return;
+      this.sessions = sessions;
       this.scheduleAt = Date.now();
-      await store.saveSchedule(userId, this.sessions);
-      scheduleWakeUps(this.sessions);
+      await store.saveSchedule(userId, sessions);
+      scheduleWakeUps(sessions);
     } catch {
       // Offline: keep the last schedule; a Physical Master keeps broadcasting in Offline Operation.
       this.scheduleAt = Date.now() - 40_000;
@@ -340,22 +373,26 @@ class EvidenceCollector {
     const now = Date.now();
     if (!this.state.lastSightingAt || now - this.state.lastSightingAt > 2000) this.set({ lastSightingAt: now });
 
-    for (const session of sessionsAt(this.sessions, now)) {
-      const key = dedupeKey(session.id, identifier);
+    for (const current of sessionsAt(this.sessions, now)) {
+      const key = dedupeKey(current.id, identifier);
       if (this.seen.has(key) || (this.hold.get(key) ?? 0) > now) continue;
       this.seen.set(key, now);
-      void store
+      store
         .enqueue(userId, {
           eventId: randomUUID(),
-          sessionId: session.id,
+          sessionId: current.id,
           source: 'BLE',
           identifier,
           observedAt: new Date(now).toISOString(),
-          rssi: p.rssi,
+          rssi: cleanRssi(p.rssi),
         })
         .then(() => this.countPending())
         // iOS gives a woken app a few seconds: send at once. JS timers would not fire.
-        .then(() => (this.foreground ? this.scheduleFlush(1500) : this.flushInBackground()));
+        .then(() => (this.foreground ? this.scheduleFlush(1500) : this.flushInBackground()))
+        // Not queued (storage error): let the next sighting of this token try again.
+        .catch(() => {
+          if (this.seen.get(key) === now) this.seen.delete(key);
+        });
     }
   }
 
@@ -386,9 +423,13 @@ class EvidenceCollector {
   private async doFlush(userId: string) {
     try {
       for (;;) {
+        // Signed out or another person: their token must not carry this queue.
+        if (this.userId !== userId || !sameUser(userId)) break;
         const items = await store.peek(userId, 100);
         if (items.length === 0) break;
         const outcomes = await send(userId, items);
+        // An answer that settles none of the batch would send it again forever.
+        if (!outcomes.some((o) => items.some((i) => i.eventId === o.eventId))) break;
         const now = Date.now();
         for (const o of outcomes) {
           const item = items.find((i) => i.eventId === o.eventId);
@@ -420,14 +461,19 @@ class EvidenceCollector {
   async submitQr(sessionId: string, payload: string): Promise<Outcome | null> {
     const userId = this.userId;
     if (!userId) return null;
-    const eventId = randomUUID();
-    await store.enqueue(userId, {
-      eventId,
-      sessionId,
-      source: 'QR_CODE',
-      token: payload,
-      observedAt: new Date().toISOString(),
-    });
+    // Scanned again after "Not sent yet": the queued item is the same evidence.
+    // A second one would be refused as already used and read as a failure.
+    const queued = (await store.pending(userId, sessionId)).find((i) => i.source === 'QR_CODE' && i.token === payload);
+    const eventId = queued?.eventId ?? randomUUID();
+    if (!queued) {
+      await store.enqueue(userId, {
+        eventId,
+        sessionId,
+        source: 'QR_CODE',
+        token: payload,
+        observedAt: new Date().toISOString(),
+      });
+    }
     await this.flush(true);
     const result = (await store.results(userId, sessionId)).find((r) => r.eventId === eventId);
     if (!result) return null;
@@ -445,33 +491,38 @@ class EvidenceCollector {
   }
 }
 
-/** One batch. A batch the server refuses as a whole (4xx) is dropped so it cannot block the queue. */
+/** The signed-in person is still `userId` (older saved prefs may lack the ID). */
+function sameUser(userId: string): boolean {
+  const { phase, userId: current } = session.getState();
+  return phase === 'signedIn' && (current === null || current === userId);
+}
+
+/** One batch; every item it settles moves from the queue to the results (lib/evidence/upload.ts). */
 async function send(userId: string, items: store.QueuedItem[]): Promise<Outcome[]> {
   await store.markAttempt(items.map((i) => i.eventId));
-  try {
+  const answered = new Set<string>();
+  const outcomes = await upload(items, async (batch) => {
     const { results } = await call(
       api.POST('/api/v1/me/evidence', {
         body: {
           clientSentAt: new Date().toISOString(),
-          items: items.map(({ createdAt: _c, attempts: _a, ...item }) => item),
+          // Items queued by an older version may still carry an RSSI the API refuses.
+          items: batch.map(({ createdAt: _c, attempts: _a, rssi, ...item }) => ({ ...item, rssi: cleanRssi(rssi) })),
         },
       }),
     );
-    await store.complete(userId, items, results);
+    // Stored per request: a batch sent item by item may fail half-way.
+    await store.complete(userId, batch, results);
+    for (const r of results) answered.add(r.eventId);
     return results;
-  } catch (e) {
-    const status = e instanceof ApiError ? e.problem.status : 0;
-    if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) {
-      const outcomes: Outcome[] = items.map((i) => ({
-        eventId: i.eventId,
-        status: 'REJECTED',
-        reason: (e as ApiError).code,
-      }));
-      await store.complete(userId, items, outcomes);
-      return outcomes;
-    }
-    throw e;
-  }
+  });
+  // What the API refused outright never got an answer of its own.
+  await store.complete(
+    userId,
+    items,
+    outcomes.filter((o) => !answered.has(o.eventId)),
+  );
+  return outcomes;
 }
 
 export const collector = new EvidenceCollector();

@@ -24,7 +24,11 @@ import { SchedulingModule } from './modules/scheduling/index.js';
 import { JwtAuthGuard } from './shared/auth/jwt-auth.guard.js';
 import { RolesGuard } from './shared/auth/roles.guard.js';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter.js';
-import { isAuthRateLimited } from './shared/http/rate-limit.js';
+import {
+  authTracker,
+  clientTracker,
+  isAuthRateLimited,
+} from './shared/http/rate-limit.js';
 import { createValidationPipe } from './shared/http/validation.js';
 import { OutboxModule } from './shared/outbox/outbox.module.js';
 import { PrismaModule } from './shared/prisma/prisma.module.js';
@@ -58,12 +62,13 @@ import { SharedModule } from './shared/shared.module.js';
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Environment, true>) => [
-        { name: 'default', ttl: 60_000, limit: 300 },
+        { name: 'default', ttl: 60_000, limit: 300, getTracker: clientTracker },
         {
           name: 'auth',
           ttl: 60_000,
           limit: config.get('AUTH_RATE_LIMIT_PER_MINUTE', { infer: true }),
           skipIf: (context) => !isAuthRateLimited(context),
+          getTracker: authTracker,
         },
       ],
     }),

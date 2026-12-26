@@ -9,6 +9,7 @@ import {
 import {
   NewScheduledSession,
   SessionRepository,
+  type StartedSlotSession,
 } from './session.repository.js';
 
 @Injectable()
@@ -76,6 +77,22 @@ export class SessionPrismaRepository extends SessionRepository {
     return new Set(rows.map((r) => `${r.slotId}|${r.startsAt.toISOString()}`));
   }
 
+  async startedSince(slotIds: string[], since: Date): Promise<StartedSlotSession[]> {
+    const rows = await this.db.client.attendanceSession.findMany({
+      where: {
+        slotId: { in: slotIds },
+        state: { not: 'SCHEDULED' },
+        startsAt: { gte: since },
+      },
+      select: { id: true, slotId: true, startsAt: true, roomId: true, masterType: true, state: true },
+    });
+    return rows.map((r) => ({
+      ...r,
+      slotId: r.slotId!,
+      state: r.state as StartedSlotSession['state'],
+    }));
+  }
+
   async createScheduled(sessions: NewScheduledSession[]): Promise<number> {
     const { count } = await this.db.client.attendanceSession.createMany({
       data: sessions,
@@ -90,5 +107,26 @@ export class SessionPrismaRepository extends SessionRepository {
       where: { slotId, state: 'SCHEDULED', endsAt: { gt: after } },
     });
     return count;
+  }
+
+  async deleteScheduledBetween(
+    slotIds: string[],
+    range: { from: Date; to: Date },
+    after: Date,
+  ): Promise<string[]> {
+    const where = {
+      slotId: { in: slotIds },
+      state: 'SCHEDULED' as const,
+      startsAt: { gte: range.from > after ? range.from : after, lt: range.to },
+    };
+    const rows = await this.db.client.attendanceSession.findMany({
+      where,
+      select: { id: true, roomId: true },
+    });
+    if (rows.length === 0) return [];
+    await this.db.client.attendanceSession.deleteMany({
+      where: { id: { in: rows.map((r) => r.id) }, state: 'SCHEDULED' },
+    });
+    return rows.map((r) => r.roomId);
   }
 }

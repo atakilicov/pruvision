@@ -8,7 +8,7 @@ import {
   setInstitutionStatus,
 } from '@/features/platform/actions';
 import { getInstitution } from '@/features/platform/queries';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, TIME_ZONE } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Institution' };
 
@@ -59,7 +59,10 @@ export default async function InstitutionPage({ params }: PageProps<'/platform/i
               ['Physical Masters', formatNumber(institution.devices)],
               [
                 'Created',
-                new Date(institution.createdAt).toLocaleDateString('en-GB', { dateStyle: 'medium' }),
+                new Date(institution.createdAt).toLocaleDateString('en-GB', {
+                  dateStyle: 'medium',
+                  timeZone: TIME_ZONE,
+                }),
               ],
             ]}
           />

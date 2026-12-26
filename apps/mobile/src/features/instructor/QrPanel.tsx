@@ -24,7 +24,8 @@ export function QrPanel({ sessionId, dark }: { sessionId: string; dark?: boolean
   });
   const text = dark ? '#fff' : c.label;
   const muted = dark ? 'rgba(255,255,255,0.65)' : c.secondary;
-  if (!qr.data) {
+  // After a failed refresh (paused, between windows) the last code is expired: do not show it.
+  if (!qr.data || qr.isError) {
     return <Text style={[styles.note, { color: muted }]}>{qr.isError ? describeError(qr.error) : 'Loading QR code…'}</Text>;
   }
   return (

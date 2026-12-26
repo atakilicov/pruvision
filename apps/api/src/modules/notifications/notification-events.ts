@@ -132,6 +132,8 @@ export class NotificationEvents implements OnModuleInit {
     institutionId: string,
     event: SessionCancelledEvent,
   ): Promise<void> {
+    // A lecture closed after it was over was never held; there is nobody to warn.
+    if (event.afterTheFact) return;
     const context = await this.lecture(
       institutionId,
       event.courseId,

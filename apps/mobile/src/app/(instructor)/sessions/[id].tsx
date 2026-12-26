@@ -26,12 +26,26 @@ import { ClassroomDevice } from '@/features/instructor/ClassroomDevice';
 import { useSessionCommands } from '@/features/instructor/commands';
 import { QrPanel } from '@/features/instructor/QrPanel';
 import { RoomSheet } from '@/features/instructor/RoomSheet';
+import { canBroadcast, isRunning, tally } from '@/features/instructor/rules';
 import { SessionSummary } from '@/features/instructor/SessionSummary';
 import { describeError } from '@/lib/api/problem';
-import { useCoursePolicy, useLive, useMe, useSession, type ClassSession, type Room } from '@/lib/api/queries';
+import {
+  useCoursePolicy,
+  useLive,
+  useMe,
+  useSession,
+  useSessionRecords,
+  type ClassSession,
+  type Room,
+} from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { timeRange } from '@/lib/format';
 
+// Shown again (tab chosen, a detail closed): what is stale is read again.
+const ON_FOCUS = [['session'], ['review-queue']] as const;
+
 export default function SessionControl() {
+  useRefreshOnFocus(ON_FOCUS);
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useSession(id, 10_000);
   return (
@@ -52,7 +66,8 @@ function Control({ session, refetch, refreshing }: { session: ClassSession; refe
   const me = useMe();
   const commands = useSessionCommands(session);
   const policy = useCoursePolicy(session.state === 'SCHEDULED' ? session.courseId : undefined);
-  const live = useLive(session.id, session.state === 'ACTIVE' || session.state === 'PAUSED');
+  const running = isRunning(session);
+  const live = useLive(session.id, running);
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -63,18 +78,19 @@ function Control({ session, refetch, refreshing }: { session: ClassSession; refe
     setBusy(name);
     try {
       await fn();
+      return true;
     } catch (e) {
       Alert.alert('Could not update the session', describeError(e));
       refetch();
+      return false;
     } finally {
       setBusy(null);
     }
   };
 
   const scheduled = session.state === 'SCHEDULED';
-  const running = session.state === 'ACTIVE' || session.state === 'PAUSED';
   const rules = session.policy ?? policy.data?.rules;
-  const isOperator = session.operatorUserId === me.data?.userId;
+  const mayBroadcast = canBroadcast(session, me.data?.userId);
   const state = SESSION_STATE[session.state];
 
   const start = () =>
@@ -187,14 +203,7 @@ function Control({ session, refetch, refreshing }: { session: ClassSession; refe
               />
             }
           />
-          {running ? (
-            <Row
-              title="Students"
-              subtitle="Who checked in · mark present or absent"
-              right={live.data ? `${(live.data.records.VERIFIED ?? 0) + (live.data.records.MANUALLY_APPROVED ?? 0)}/${live.data.enrolled}` : undefined}
-              onPress={() => router.push(`/sessions/students/${session.id}`)}
-            />
-          ) : null}
+          {running ? <StudentsRow sessionId={session.id} enrolled={live.data?.enrolled} /> : null}
         </Group>
       ) : null}
 
@@ -209,7 +218,8 @@ function Control({ session, refetch, refreshing }: { session: ClassSession; refe
         </Group>
       ) : null}
 
-      {running && session.additionalEvidenceEnabled ? (
+      {/* A paused session has no current window, so no code either. */}
+      {session.state === 'ACTIVE' && session.additionalEvidenceEnabled ? (
         showQr ? (
           <QrPanel sessionId={session.id} />
         ) : (
@@ -223,7 +233,7 @@ function Control({ session, refetch, refreshing }: { session: ClassSession; refe
         {scheduled ? (
           <Button title="Start session" icon="radio-outline" busy={busy === 'start'} onPress={() => void start()} />
         ) : null}
-        {running && session.masterType === 'MOBILE' && isOperator ? (
+        {mayBroadcast ? (
           <Button title="Open broadcaster" icon="radio-outline" onPress={() => router.push(`/broadcast/${session.id}`)} />
         ) : null}
         {session.state === 'ACTIVE' ? (
@@ -261,10 +271,29 @@ function Control({ session, refetch, refreshing }: { session: ClassSession; refe
         destructive
         onCancel={() => setCancelling(false)}
         onConfirm={async (reason) => {
-          await act('cancel', () => commands.cancel(reason));
+          // Not cancelled: the sheet stays open with the reason that was typed.
+          if (!(await act('cancel', () => commands.cancel(reason)))) return false;
           setCancelling(false);
         }}
       />
     </Screen>
+  );
+}
+
+/**
+ * During the lecture every record is still pending (they are evaluated at the
+ * end), so the count comes from the class list: students recorded in at least
+ * one window, or marked by hand.
+ */
+function StudentsRow({ sessionId, enrolled }: { sessionId: string; enrolled: number | undefined }) {
+  const records = useSessionRecords(sessionId, () => true);
+  const list = records.data;
+  return (
+    <Row
+      title="Students"
+      subtitle="Who checked in · mark present or absent"
+      right={list ? `${tally(list, true).present}/${enrolled ?? list.length}` : undefined}
+      onPress={() => router.push(`/sessions/students/${sessionId}`)}
+    />
   );
 }

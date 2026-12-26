@@ -1,11 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional, IsString, Length } from 'class-validator';
+import { ToBoolean } from '../../../shared/http/to-boolean.js';
 import { CursorPageQuery } from '../../../shared/pagination/cursor-page.query.js';
 
 export class ListNotificationsQuery extends CursorPageQuery {
   @IsOptional()
-  @Type(() => Boolean)
+  @ToBoolean()
   @IsBoolean()
   unreadOnly?: boolean;
 }

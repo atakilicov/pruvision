@@ -5078,6 +5078,11 @@ export interface operations {
     SessionsController_mySchedule: {
         parameters: {
             query: {
+                /**
+                 * @description One side only, for a person who both teaches and studies here: the
+                 *     lectures they attend (`STUDENT`) or the ones they teach (`INSTRUCTOR`).
+                 */
+                as?: "STUDENT" | "INSTRUCTOR";
                 /** @description ISO date-time, inclusive. */
                 from: string;
                 /** @description ISO date-time, exclusive. */

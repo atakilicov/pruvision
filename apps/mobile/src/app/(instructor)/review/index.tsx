@@ -18,14 +18,20 @@ import {
   WindowDots,
   useColors,
 } from '@/components/ui';
+import { invalidateDecided } from '@/features/instructor/commands';
 import { api, call } from '@/lib/api/client';
 import { describeError } from '@/lib/api/problem';
 import { keys, useReviewQueue, type AttendanceRecord } from '@/lib/api/queries';
+import { useRefreshOnFocus } from '@/lib/api/refresh';
 import { shortDay } from '@/lib/format';
 
 type Decision = 'APPROVED' | 'REJECTED';
 
+// Shown again (tab chosen, a detail closed): what is stale is read again.
+const ON_FOCUS = [['review-queue']] as const;
+
 export default function ReviewQueue() {
+  useRefreshOnFocus(ON_FOCUS);
   const c = useColors();
   const qc = useQueryClient();
   const { sessionId } = useLocalSearchParams<{ sessionId?: string }>();
@@ -54,7 +60,9 @@ export default function ReviewQueue() {
       return next;
     });
 
-  const decide = async (decision: Decision, reason: string) => {
+  // Answers whether the decision was saved; if not, the sheet stays with the reason.
+  const decide = async (decision: Decision, reason: string): Promise<boolean> => {
+    const chosen = items.filter((r) => selected.has(r.recordId));
     try {
       const { results } = await call(
         api.POST('/api/v1/reviews/bulk', { body: { decision, reason, recordIds: [...selected] } }),
@@ -67,11 +75,14 @@ export default function ReviewQueue() {
       );
       setSelected(new Set());
       setSelecting(false);
+      setDeciding(null);
+      return true;
     } catch (e) {
       Alert.alert('Could not save the decision', describeError(e));
+      return false;
     } finally {
-      setDeciding(null);
-      void qc.invalidateQueries({ queryKey: ['review-queue'] });
+      // Also the summary and the class list of those sessions, and the course report.
+      invalidateDecided(qc, chosen);
     }
   };
 
@@ -142,6 +153,7 @@ export default function ReviewQueue() {
         message="One reason is stored for each record. Students are notified."
         confirmLabel={deciding === 'APPROVED' ? 'Approve' : 'Reject'}
         destructive={deciding === 'REJECTED'}
+        minLength={3}
         onCancel={() => setDeciding(null)}
         onConfirm={(reason) => decide(deciding!, reason)}
       />

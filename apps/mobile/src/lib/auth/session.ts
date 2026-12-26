@@ -56,6 +56,16 @@ function appRoles(roles: readonly string[]): Role[] {
   return roles.filter((r): r is Role => APP_ROLES.includes(r));
 }
 
+// The API's answers that end a session for good. Anything else a refresh can
+// fail with (no network, 408, 429 from the rate limit, 5xx) passes.
+const SESSION_ENDED = ['INVALID_REFRESH_TOKEN', 'REFRESH_TOKEN_REUSED', 'REFRESH_TOKEN_EXPIRED', 'DEVICE_BINDING_REVOKED'];
+/** After a refresh the API refused for now: no new attempt with every request. */
+const REFRESH_PAUSE_MS = 10_000;
+
+function endsSession(e: unknown): e is ApiError {
+  return e instanceof ApiError && (e.problem.status === 401 || e.problem.status === 403 || SESSION_ENDED.includes(e.code));
+}
+
 class Session {
   private state: SessionState = {
     phase: 'loading',
@@ -75,6 +85,11 @@ class Session {
   // select-context needs the password again (rebindDevice re-authenticates).
   private pending: { selectionToken: string; password: string } | null = null;
   private installation: string | null = null;
+  private restoring: Promise<void> | null = null;
+  private refreshPausedUntil = 0;
+  // Someone signed in agreed to move the phone link here, which needs the
+  // password again: their next sign-in carries the answer.
+  private rebindFor: string | null = null;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -90,16 +105,36 @@ class Session {
 
   /** Restores once; the headless attendance task may run before any screen did. */
   async ensureRestored() {
-    if (this.state.phase === 'loading') await this.restore();
+    if (this.state.phase !== 'loading') return;
+    // The layout and the headless task may both ask: one read only, or a late
+    // second read could put back a refresh token that was rotated meanwhile.
+    this.restoring ??= this.restore();
+    await this.restoring;
   }
 
-  async restore() {
-    const [refresh, prefs, onboarded] = await Promise.all([
-      SecureStore.getItemAsync(KEY_REFRESH, STORE),
-      SecureStore.getItemAsync(KEY_PREFS, STORE),
-      SecureStore.getItemAsync(KEY_ONBOARDED, STORE),
-    ]);
-    const saved: Prefs | null = prefs ? JSON.parse(prefs) : null;
+  private async restore() {
+    let refresh: string | null = null;
+    let saved: Prefs | null = null;
+    let onboarded: string | null = null;
+    try {
+      const [r, prefs, o] = await Promise.all([
+        SecureStore.getItemAsync(KEY_REFRESH, STORE),
+        SecureStore.getItemAsync(KEY_PREFS, STORE),
+        SecureStore.getItemAsync(KEY_ONBOARDED, STORE),
+      ]);
+      refresh = r;
+      onboarded = o;
+      try {
+        saved = prefs ? (JSON.parse(prefs) as Prefs) : null;
+      } catch {
+        saved = null;
+      }
+    } catch {
+      // An unreadable keychain must not leave the app on a blank screen: sign in again.
+      refresh = null;
+    }
+    // Signed in or out while reading: that is newer than what was stored.
+    if (this.state.phase !== 'loading') return;
     this.refreshToken = refresh;
     this.set({
       phase: refresh ? 'signedIn' : 'signedOut',
@@ -129,6 +164,8 @@ class Session {
    * to another phone, and the caller asks before retrying with `rebind`.
    */
   async signIn(email: string, password: string, rebind = false): Promise<void> {
+    if (this.rebindFor === email.toLowerCase()) rebind = true;
+    this.rebindFor = null;
     const result = await call(
       publicApi.POST('/api/v1/auth/login', {
         body: {
@@ -142,8 +179,8 @@ class Session {
       }),
     );
     if (result.status === 'AUTHENTICATED' && result.tokens) {
-      await this.adopt(result.tokens, email, null);
-      const me = await this.fetchMe();
+      await this.adopt(result.tokens);
+      const me = await this.meOrSignOut();
       const roles = appRoles(me.roles);
       const memberships = me.institution
         ? [{ institutionId: me.institution.id, institutionName: me.institution.name, roles }]
@@ -182,19 +219,31 @@ class Session {
         }),
       );
       this.pending = null;
-      await this.adopt(tokens, email, institutionId);
-      const me = await this.fetchMe();
+      await this.adopt(tokens);
+      const me = await this.meOrSignOut();
       await this.save({ email, userId: me.userId, memberships, institutionId, mode: role });
       return;
     }
     if (phase !== 'signedIn') return;
+    if (rebind) {
+      // switch-context cannot move the phone link; only a sign-in with the
+      // password can, and the password is not kept after sign-in.
+      this.rebindFor = email?.toLowerCase() ?? null;
+      await this.signOut('Sign in again to use this phone for attendance.');
+      return;
+    }
     if (institutionId !== this.state.institutionId && this.refreshToken) {
-      const tokens = await call(
-        publicApi.POST('/api/v1/auth/switch-context', {
-          body: { refreshToken: this.refreshToken, scope: 'INSTITUTION', institutionId },
-        }),
-      );
-      await this.adopt(tokens, email, institutionId);
+      // Through the refresh lock: switch-context revokes the token family, so
+      // a refresh running at the same time would count as token reuse.
+      const switching = this.switchTo(institutionId);
+      // A refused switch (e.g. the phone link) is the caller's to handle; for
+      // requests waiting on the lock the tokens are simply the ones before.
+      const settled = () => this.access?.token ?? null;
+      this.refreshing = switching.then(settled, settled).finally(() => {
+        if (this.refreshing === guard) this.refreshing = null;
+      });
+      const guard = this.refreshing;
+      await switching;
     }
     await this.save({ ...this.prefs(), institutionId, mode: role });
   }
@@ -213,9 +262,21 @@ class Session {
     this.refreshToken = null;
     this.access = null;
     this.pending = null;
-    await SecureStore.deleteItemAsync(KEY_REFRESH, STORE);
+    this.refreshPausedUntil = 0;
     cancelWakeUps();
+    // State first, so the evidence collector stops before anything else runs.
     this.set({ phase: 'signedOut', userId: null, memberships: [], institutionId: null, mode: null, notice });
+    // Only the email stays, to fill in the sign-in form; the next person must
+    // not start with this user's ID, institution or role.
+    const email = this.state.email;
+    await Promise.all([
+      SecureStore.deleteItemAsync(KEY_REFRESH, STORE),
+      SecureStore.setItemAsync(
+        KEY_PREFS,
+        JSON.stringify({ email, userId: null, memberships: [], institutionId: null, mode: null } satisfies Prefs),
+        STORE,
+      ),
+    ]).catch(() => undefined);
     if (token) {
       publicApi.POST('/api/v1/auth/logout', { body: { refreshToken: token } }).catch(() => undefined);
     }
@@ -241,9 +302,34 @@ class Session {
     return call(publicApi.GET('/api/v1/me', { headers: { Authorization: `Bearer ${token}` } }));
   }
 
+  /** After the tokens were adopted: without /me the app cannot work, so undo the sign-in. */
+  private async meOrSignOut(): Promise<Me> {
+    try {
+      return await this.fetchMe();
+    } catch (e) {
+      await this.signOut();
+      throw e;
+    }
+  }
+
+  private async switchTo(institutionId: string) {
+    await this.refreshing?.catch(() => null);
+    const token = this.refreshToken;
+    if (!token) throw new ApiError({ status: 401, code: 'UNAUTHENTICATED' });
+    const tokens = await call(
+      publicApi.POST('/api/v1/auth/switch-context', {
+        body: { refreshToken: token, scope: 'INSTITUTION', institutionId },
+      }),
+    );
+    // Signed out while waiting: do not bring the session back.
+    if (this.refreshToken !== token) throw new ApiError({ status: 401, code: 'UNAUTHENTICATED' });
+    await this.adopt(tokens);
+  }
+
   // One refresh at a time: two parallel refreshes with the same token would
   // look like token reuse and revoke the whole family.
   private refresh(): Promise<string | null> {
+    if (!this.refreshing && Date.now() < this.refreshPausedUntil) return Promise.resolve(null);
     this.refreshing ??= this.doRefresh().finally(() => {
       this.refreshing = null;
     });
@@ -255,27 +341,33 @@ class Session {
     if (!token) return null;
     try {
       const pair = await call(publicApi.POST('/api/v1/auth/refresh', { body: { refreshToken: token } }));
-      await this.adopt(pair, this.state.email, this.state.institutionId);
+      // Signed out (or switched) while the request ran: the result is stale.
+      if (this.refreshToken !== token) return this.refreshToken ? (this.access?.token ?? null) : null;
+      await this.adopt(pair);
       return pair.accessToken;
     } catch (e) {
-      if (e instanceof ApiError && !e.isNetwork && e.problem.status < 500) {
+      if (this.refreshToken !== token) return null;
+      if (endsSession(e)) {
         await this.signOut(
           e.code === 'DEVICE_BINDING_REVOKED'
             ? 'You signed in on another phone, so this one was signed out.'
             : 'Your session has ended. Please sign in again.',
         );
+      } else if (!(e instanceof ApiError && e.isNetwork)) {
+        // Rate limit or a failing server: the session stays, the next try waits a little.
+        this.refreshPausedUntil = Date.now() + REFRESH_PAUSE_MS;
       }
       return null;
     }
   }
 
-  private async adopt(pair: TokenPair, email: string | null, institutionId: string | null) {
+  // The phase changes only in save(), with the person and the membership
+  // known: screens for the signed-in state never see a half-filled session.
+  private async adopt(pair: TokenPair) {
     this.refreshToken = pair.refreshToken;
     this.access = { token: pair.accessToken, expiresAt: Date.now() + pair.accessTokenExpiresIn * 1000 };
+    this.refreshPausedUntil = 0;
     await SecureStore.setItemAsync(KEY_REFRESH, pair.refreshToken, STORE);
-    if (this.state.phase !== 'signedIn') {
-      this.set({ phase: 'signedIn', email, institutionId, notice: null });
-    }
   }
 
   private prefs(): Prefs {
@@ -289,7 +381,7 @@ class Session {
     // Attendance alarms belong to student mode only.
     if (prefs.mode !== 'STUDENT') cancelWakeUps();
     await SecureStore.setItemAsync(KEY_PREFS, JSON.stringify(prefs), STORE);
-    this.set({ ...prefs, phase: 'signedIn' });
+    this.set({ ...prefs, phase: 'signedIn', notice: null });
   }
 }
 
