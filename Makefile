@@ -244,6 +244,12 @@ format: ## Prettier on API and web sources
 clean: ## Remove build output (not the database)
 	rm -rf $(API)/dist $(API)/tsconfig.build.tsbuildinfo $(WEB)/.next $(WEB)/test-results
 
+## Cloud demo (Google Cloud VM, infra/gcp/README.md)
+
+.PHONY: deploy
+deploy: ## Build the API and panel here and replace them on the demo VM (migrations included)
+	sh infra/gcp/deploy.sh
+
 ## Firmware (ESP-IDF v6.1)
 
 .PHONY: fw-build

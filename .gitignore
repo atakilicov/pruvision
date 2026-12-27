@@ -45,3 +45,10 @@ sdd/tex/*.aux
 sdd/tex/*.lof
 sdd/tex/*.lot
 sdd/tex/main.pdf
+
+# Release APKs for phones (large; rebuilt from apps/mobile)
+teslim/apk/
+
+# Personal notes and account names (the repository is public)
+CLAUDE.local.md
+infra/gcp/local.env
