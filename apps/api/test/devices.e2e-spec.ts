@@ -513,6 +513,17 @@ describe('Physical Masters (e2e, UC-14, UC-15, SCN-07, SCN-08)', () => {
       online: false,
     });
     expect(seen.body.certificate).toBeUndefined();
+    // The device serves other lectures too: no commands long before this one.
+    clock.set(
+      new Date(session.startsAt.getTime() - 60 * 60_000).toISOString(),
+    );
+    expect(
+      (await http().post(`${path}/commands/reboot`).set(as.kaya).expect(409))
+        .body.code,
+    ).toBe('SESSION_NOT_NEAR');
+    clock.set(
+      new Date(session.startsAt.getTime() - 10 * 60_000).toISOString(),
+    );
     // Silent device: only a resync may wait at the broker.
     expect(
       (await http().post(`${path}/commands/identify`).set(as.kaya).expect(409))

@@ -19,6 +19,8 @@ export interface MqttOptions {
 export const MQTT_OPTIONS = Symbol('MQTT_OPTIONS');
 
 const STARTUP_WAIT_MS = 5000;
+/** How long a publish waits for the broker before it is left queued in the client. */
+const PUBLISH_WAIT_MS = 3000;
 
 export type MessageListener = (topic: string, payload: Buffer) => void;
 
@@ -105,9 +107,28 @@ export class MqttConnection
     options: { retain?: boolean; qos?: 0 | 1 } = {},
   ): Promise<void> {
     if (!this.client) throw new Error('MQTT is not connected');
-    await this.client.publishAsync(topic, payload, {
+    const sent = this.client.publishAsync(topic, payload, {
       qos: options.qos ?? 1,
       retain: options.retain ?? false,
     });
+    // While the broker is away mqtt.js keeps the message and delivers it after
+    // reconnecting, but resolves only on PUBACK. Waiting for that would hold
+    // up the outbox (every later event) and the device's HTTP request.
+    let timer: NodeJS.Timeout | undefined;
+    const queued = await Promise.race([
+      sent.then(() => false),
+      new Promise<true>((resolve) => {
+        timer = setTimeout(() => resolve(true), PUBLISH_WAIT_MS);
+        timer.unref();
+      }),
+    ]).finally(() => clearTimeout(timer));
+    if (queued) {
+      sent.catch((error: Error) =>
+        this.logger.error(`MQTT publish to ${topic} failed: ${error.message}`),
+      );
+      this.logger.warn(
+        `Broker did not confirm ${topic} yet; it is sent after reconnecting`,
+      );
+    }
   }
 }

@@ -127,11 +127,13 @@ export class EvaluationService {
       validWindows: record.evidence.map((e) => e.windowIndex),
     });
     const status = statusAfterEvaluation(record.status, result.outcome);
-    await this.records.updateStatus(record, {
+    const updated = await this.records.updateStatus(record, {
       status,
       validWindowCount: result.validWindowCount,
       evaluatedAt: this.clock.now(),
     });
-    return status;
+    // Someone (an instructor's mark) changed the record meanwhile: their
+    // decision stands, and the student is not told about ours.
+    return updated ? status : record.status;
   }
 }
