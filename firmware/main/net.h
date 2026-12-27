@@ -11,6 +11,12 @@
  */
 esp_err_t net_start(void);
 
+/** Drops the current network and connects to the one in the settings, without a restart. */
+esp_err_t net_apply(void);
+
+/** How long there has been no network; 0 while connected. */
+int net_offline_ms(void);
+
 /** Waits up to timeout_ms for an IP address. */
 bool net_wait_connected(int timeout_ms);
 

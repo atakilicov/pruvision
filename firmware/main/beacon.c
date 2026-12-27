@@ -9,6 +9,8 @@
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
+#include "services/gap/ble_svc_gap.h"
+#include "services/gatt/ble_svc_gatt.h"
 
 static const char *TAG = "beacon";
 
@@ -21,6 +23,9 @@ static const char *TAG = "beacon";
 #define TOKEN_PREFIX_BYTES 8
 
 static SemaphoreHandle_t synced;
+// One advertiser for two users: window tokens (master) and setup (ble_setup.c).
+static SemaphoreHandle_t adv_lock;
+static bool broadcasting;
 static int adv_interval_ms = 250;
 static uint8_t own_addr_type;
 static uint8_t service_uuid_le[16];
@@ -56,14 +61,15 @@ static void reverse16(const uint8_t in[16], uint8_t out[16])
     }
 }
 
-esp_err_t beacon_init(void)
+esp_err_t beacon_init(const struct ble_gatt_svc_def *services)
 {
     uint8_t uuid_be[16];
     ESP_ERROR_CHECK(token_parse_uuid(BEACON_SERVICE_UUID, uuid_be));
     reverse16(uuid_be, service_uuid_le);
 
     synced = xSemaphoreCreateBinary();
-    if (!synced) {
+    adv_lock = xSemaphoreCreateMutex();
+    if (!synced || !adv_lock) {
         return ESP_ERR_NO_MEM;
     }
     esp_err_t err = nimble_port_init();
@@ -72,6 +78,18 @@ esp_err_t beacon_init(void)
     }
     ble_hs_cfg.sync_cb = on_sync;
     ble_hs_cfg.reset_cb = on_reset;
+    if (services) {
+        ble_svc_gap_init();
+        ble_svc_gatt_init();
+        int rc = ble_gatts_count_cfg(services);
+        if (rc == 0) {
+            rc = ble_gatts_add_svcs(services);
+        }
+        if (rc != 0) {
+            ESP_LOGE(TAG, "GATT services failed, rc=%d", rc);
+            return ESP_FAIL;
+        }
+    }
     nimble_port_freertos_init(host_task);
 
     if (xSemaphoreTake(synced, pdMS_TO_TICKS(5000)) != pdTRUE) {
@@ -109,7 +127,13 @@ void beacon_set_interval(int ms)
     adv_interval_ms = ms < 100 ? 100 : ms > 10240 ? 10240 : ms;
 }
 
-esp_err_t beacon_broadcast(const uint8_t token[TOKEN_BLE_BYTES])
+static esp_err_t stop_advertising(void)
+{
+    int rc = ble_gap_adv_stop();
+    return rc == 0 || rc == BLE_HS_EALREADY ? ESP_OK : ESP_FAIL;
+}
+
+static esp_err_t advertise_token(const uint8_t token[TOKEN_BLE_BYTES])
 {
     // Advertising data, 30 bytes: what passive scans receive (iOS in the
     // background or with the screen off never asks for the scan response).
@@ -141,7 +165,7 @@ esp_err_t beacon_broadcast(const uint8_t token[TOKEN_BLE_BYTES])
     rsp[m++] = 'P';
     rsp[m++] = 'V';
 
-    beacon_stop();
+    stop_advertising();
 
     // A new non-resolvable private address for every token: iOS reports a
     // known peripheral only once while it scans in the background, so each
@@ -176,8 +200,72 @@ esp_err_t beacon_broadcast(const uint8_t token[TOKEN_BLE_BYTES])
     return ESP_OK;
 }
 
+esp_err_t beacon_broadcast(const uint8_t token[TOKEN_BLE_BYTES])
+{
+    xSemaphoreTake(adv_lock, portMAX_DELAY);
+    esp_err_t err = advertise_token(token);
+    broadcasting = err == ESP_OK;
+    xSemaphoreGive(adv_lock);
+    return err;
+}
+
 esp_err_t beacon_stop(void)
 {
-    int rc = ble_gap_adv_stop();
-    return rc == 0 || rc == BLE_HS_EALREADY ? ESP_OK : ESP_FAIL;
+    xSemaphoreTake(adv_lock, portMAX_DELAY);
+    esp_err_t err = stop_advertising();
+    broadcasting = false;
+    xSemaphoreGive(adv_lock);
+    return err;
+}
+
+/** Connectable advertising: flags and the service UUID; the name in the scan response. */
+static esp_err_t advertise_setup(const ble_uuid128_t *service, const char *name, ble_gap_event_fn *on_event)
+{
+    struct ble_hs_adv_fields adv = {
+        .flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP,
+        .uuids128 = service,
+        .num_uuids128 = 1,
+        .uuids128_is_complete = 1,
+    };
+    struct ble_hs_adv_fields rsp = {
+        .name = (const uint8_t *)name,
+        .name_len = strlen(name),
+        .name_is_complete = 1,
+    };
+    const struct ble_gap_adv_params params = {
+        .conn_mode = BLE_GAP_CONN_MODE_UND,
+        .disc_mode = BLE_GAP_DISC_MODE_GEN,
+        .itvl_min = BLE_GAP_ADV_ITVL_MS(100),
+        .itvl_max = BLE_GAP_ADV_ITVL_MS(150),
+    };
+    int rc = ble_gap_adv_set_fields(&adv);
+    if (rc == 0) {
+        rc = ble_gap_adv_rsp_set_fields(&rsp);
+    }
+    if (rc == 0) {
+        rc = ble_gap_adv_start(own_addr_type, NULL, BLE_HS_FOREVER, &params, on_event, NULL);
+    }
+    if (rc != 0) {
+        ESP_LOGW(TAG, "Setup advertising failed, rc=%d", rc);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+void beacon_setup_start(const ble_uuid128_t *service, const char *name, ble_gap_event_fn *on_event)
+{
+    xSemaphoreTake(adv_lock, portMAX_DELAY);
+    if (!broadcasting && !ble_gap_adv_active()) {
+        advertise_setup(service, name, on_event);
+    }
+    xSemaphoreGive(adv_lock);
+}
+
+void beacon_setup_stop(void)
+{
+    xSemaphoreTake(adv_lock, portMAX_DELAY);
+    if (!broadcasting && ble_gap_adv_active()) {
+        stop_advertising();
+    }
+    xSemaphoreGive(adv_lock);
 }

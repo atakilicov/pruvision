@@ -99,6 +99,7 @@ static const slot_t C_LABEL = {60, 140, &pv_sb15};
 static const slot_t C_CODE1 = {102, 176, &pv_code44};
 static const slot_t C_CODE2 = {150, 160, &pv_code44};
 static const slot_t C_CAPTION = {194, 110, &pv_m14};
+static const slot_t D_CROWN = {38, 76, &pv_sb15};
 static const slot_t D_CAPTION = {199, 92, &pv_sb15};
 #define B_CROWN_Y 46
 // Window screen (09): small symbol and counter on top, the course code in the centre,
@@ -118,6 +119,7 @@ typedef enum {
     T_NO_WIFI,
     T_RETRYING,
     T_SETUP_USB,
+    T_SETUP_SCAN,
     T_TIME,
     T_PAIR,
     T_SERVER_DOWN,
@@ -151,6 +153,7 @@ static const char *const TEXTS[2][T_COUNT] = {
         [T_NO_WIFI] = "No Wi-Fi",
         [T_RETRYING] = "Retrying…",
         [T_SETUP_USB] = "Set up in the panel",
+        [T_SETUP_SCAN] = "Scan in app",
         [T_TIME] = "Syncing time",
         [T_PAIR] = "Pairing code",
         [T_SERVER_DOWN] = "Server unreachable",
@@ -181,6 +184,7 @@ static const char *const TEXTS[2][T_COUNT] = {
         [T_NO_WIFI] = "Wi-Fi yok",
         [T_RETRYING] = "Yeniden deneniyor…",
         [T_SETUP_USB] = "Panelden ayarlayın",
+        [T_SETUP_SCAN] = "Okut ve kur",
         [T_TIME] = "Saat eşitleniyor",
         [T_PAIR] = "Eşleştirme kodu",
         [T_SERVER_DOWN] = "Sunucu erişilemez",
@@ -775,7 +779,7 @@ static void qr_deleted(lv_event_t *e)
     lv_draw_buf_destroy(lv_event_get_user_data(e));
 }
 
-/** 10: the QR of the current window on a white plate (§6.3, version 3-L, 4 px modules). */
+/** 02d / 10: a QR (setup, current window) on a white plate (§6.3, version 3-L, 4 px modules). */
 static void add_qr(lv_obj_t *parent, const char *payload)
 {
     uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(4)];
@@ -870,6 +874,21 @@ static int add_course_title(lv_obj_t *parent, const char *title, int top)
     lv_obj_set_size(label, W_TITLE_W2, 2 * h);
     lv_obj_set_pos(label, CX - W_TITLE_W2 / 2, top);
     return top + 2 * h;
+}
+
+void ui_show_setup(const char *qr_payload)
+{
+    if (!lvgl_port_lock(0)) {
+        return;
+    }
+    lv_obj_t *screen = begin_screen();
+    add_ring(screen, C_ORANGE, RING_FULL, 0);
+    label_in(screen, &D_CROWN, t(T_NO_WIFI), C_ORANGE);
+    add_qr(screen, qr_payload);
+    label_in(screen, &D_CAPTION, t(T_SETUP_SCAN), C_TEXT);
+    end_screen(screen);
+    lvgl_port_unlock();
+    set_led(C_ORANGE, LED_SOLID);
 }
 
 void ui_show_window(const ui_window_t *w)

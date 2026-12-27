@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include "esp_err.h"
 
-#define FIRMWARE_VERSION "0.1.0"
+#define FIRMWARE_VERSION "0.2.0"
 #define HW_REVISION      "S3-ZERO-A"
 
 typedef struct {

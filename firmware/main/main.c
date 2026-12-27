@@ -2,6 +2,7 @@
 #include <time.h>
 
 #include "beacon.h"
+#include "ble_setup.h"
 #include "button.h"
 #include "display.h"
 #include "identity.h"
@@ -46,22 +47,41 @@ static void show_no_wifi(void)
     }
 }
 
+/**
+ * Waits for the network behind the setup code, which the app scans to set
+ * another one. The code changes after each phone; without Bluetooth setup the
+ * plain Wi-Fi screen stays. timeout_ms < 0: no limit.
+ */
+static bool wait_with_setup(int timeout_ms)
+{
+    uint32_t shown = 0;
+    show_no_wifi();
+    for (int waited = 0; timeout_ms < 0 || waited < timeout_ms; waited += 500) {
+        uint32_t generation = ble_setup_generation();
+        if (generation != shown) {
+            char payload[BLE_SETUP_PAYLOAD_MAX];
+            shown = ble_setup_payload(payload);
+            ui_show_setup(payload);
+        }
+        if (net_wait_connected(500)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Wi-Fi and SNTP; both keep retrying in the background after the waits. */
 static void connect(void)
 {
     ESP_ERROR_CHECK(net_start());
     if (!settings_get()->ssid[0]) {
-        show_no_wifi();
-        // Until a network is set over USB, which restarts the device.
-        while (!net_is_connected()) {
-            vTaskDelay(pdMS_TO_TICKS(1000));
-        }
+        // Until a network is set from the app, or over USB, which restarts the device.
+        wait_with_setup(-1);
     }
     ui_show_status(UI_STEP_WIFI, settings_get()->ssid);
     if (!net_wait_connected(15000)) {
         ESP_LOGW(TAG, "No Wi-Fi yet, still trying in the background");
-        show_no_wifi();
-        net_wait_connected(45000);
+        wait_with_setup(45000);
     }
     // SNTP is started either way; it syncs as soon as the network comes up.
     ESP_ERROR_CHECK(timesync_start());
@@ -105,19 +125,21 @@ void app_main(void)
         ui_show_status(UI_STEP_SELF_TEST_FAILED, identity_serial());
         return;
     }
-    ESP_ERROR_CHECK(beacon_init());
+    ESP_ERROR_CHECK(beacon_init(ble_setup_services()));
+    if (ble_setup_start() != ESP_OK) {
+        ESP_LOGW(TAG, "Setup over Bluetooth is not available");
+    }
     connect();
 
     if (!identity_load(&identity)) {
         ESP_LOGI(TAG, "Not claimed yet: Provisioning");
         // Enrolment needs the network and valid certificate dates, i.e. reliable time.
-        if (!net_is_connected()) {
-            show_no_wifi();
-        } else if (!timesync_is_reliable()) {
-            ui_show_status(UI_STEP_TIME, NULL);
-        }
         while (!net_is_connected() || !timesync_is_reliable()) {
-            vTaskDelay(pdMS_TO_TICKS(1000));
+            if (!net_is_connected()) {
+                wait_with_setup(-1);
+            }
+            ui_show_status(UI_STEP_TIME, NULL);
+            timesync_wait(15000);
         }
         if (provisioning_run(&identity) != ESP_OK) {
             return;

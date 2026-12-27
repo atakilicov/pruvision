@@ -11,7 +11,7 @@ Everything below is what the backend implements and tests today (`test/devices.e
 
 ## 1. Provisioning (UC-14, SCN-07)
 
-Wi-Fi credentials and the server address are given locally, over USB from the web panel (§1.1). Then:
+Wi-Fi credentials and the server address are given locally, over USB from the web panel (§1.1) or over Bluetooth from the app (§1.2). Then:
 
 1. **Generate keys and a code.**
    - Generate an **EC P-256** key pair and keep the private key in NVS (encrypted flash if available). It never leaves the device.
@@ -71,6 +71,20 @@ The panel's "Set up over USB" page (`/devices/usb`, Chrome or Edge) talks to a d
 - `set` errors: `SSID_INVALID`, `PASSWORD_INVALID` (1–7 or more than 63 characters), `API_URL_INVALID` (not `http(s)://`), `MQTT_HOST_INVALID`, `WINDOW_OPEN` (refused while a window is broadcast, like the button), `STORAGE_FAILED`. Without `password` the stored one is kept, but only for the same network.
 - The settings live in NVS (`pv_net`) and replace the build's development values (`sdkconfig.local`). `mqttHost` overrides the broker host received at the claim, so a registered device follows a server that moved without being registered again. A factory reset erases them.
 - The panel fills `apiUrl` and `mqttHost` from `GET /api/v1/devices/server-address`: `API_PUBLIC_URL` and `MQTT_PUBLIC_HOST`, where `localhost` stands for the server's current LAN address. In development `make up` adds that address to the broker certificate when it is missing.
+
+### 1.2 Setup over Bluetooth (app)
+
+While there is no Wi-Fi, the display shows a QR code and the device accepts one phone over BLE GATT. The app (instructor: Account → Set up Wi-Fi) scans the code, connects and uses the commands of §1.1. The device stays on while it changes the network, so the app sees whether it worked.
+
+- **Code:** `pvs1.<serial>.<key>`. The key is 16 random bytes as unpadded base64url. It exists only on the display, and it is replaced after every phone that used it and at every start.
+- **When:** no network is set; Wi-Fi did not connect within 15 s after a start; or Wi-Fi has been lost for 10 s while the device has nothing to broadcast (CONNECTING, CONFIG_SYNC, SAFE_HOLD). Window tokens take precedence over setup advertising.
+- **Advertising:** connectable; service UUID `8bc0f41c-08a8-4f2b-ae9f-6033c7726341`; the serial number as the name in the scan response.
+- **Characteristics:** requests `d5f6dde7-c165-442b-a5f9-03f70e0e5237` (write), answers `e23db3c2-c61c-470d-ad1f-c4e5e487a3fa` (notify).
+- **Encryption:** each message is JSON sealed with AES-128-GCM: 12-byte nonce, ciphertext, 16-byte tag. The additional data is `pvs1>` for requests and `pvs1<` for answers. A request that does not open with the key ends the connection, as does a phone that sends no valid request within 15 s.
+- **Framing:** every write and notification starts with a flag byte (`0x01` first, `0x02` last part of a message).
+- **`id`** is required and must rise within a connection, so a recorded request cannot be repeated.
+- **`set`** answers `saved` and joins the network without a restart; the app then polls `info` (`wifi.connected`, `wifi.problem`). A registered device refuses `apiUrl` and `mqttHost` with `SERVER_LOCKED`: whoever stands in front of the display can bring it back online but not point it at another server. An unregistered one takes the server of the app.
+- The radio is 2.4 GHz only, and enterprise networks (802.1X, e.g. eduroam) are not supported.
 
 ## 2. MQTT connection
 

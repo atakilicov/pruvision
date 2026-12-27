@@ -4,10 +4,12 @@
 // When it cannot broadcast during the lecture, the instructor's phone can take
 // over (Mobile Master) with the same windows.
 
+import { router } from 'expo-router';
 import { Alert, Text, View } from 'react-native';
 import { useState } from 'react';
 
 import { Badge, Button, Group, Hint, Row, TileIcon, layout, useColors, type Tone } from '@/components/ui';
+import { useNow } from '@/features/student/progress';
 import { describeError } from '@/lib/api/problem';
 import { useClassroomDevice, type ClassroomDevice as Device, type ClassSession } from '@/lib/api/queries';
 import { time } from '@/lib/format';
@@ -23,6 +25,9 @@ const STATES: Record<string, { label: string; tone: Tone }> = {
   OFFLINE_OPERATION: { label: 'Offline, still broadcasting', tone: 'orange' },
   SAFE_HOLD: { label: 'Safe Hold', tone: 'red' },
 };
+
+/** The server takes commands from 30 minutes before the lecture until its end. */
+const COMMANDS_BEFORE_START_MS = 30 * 60_000;
 
 /** The device cannot produce valid evidence now. */
 export function deviceFailing(device: Device): boolean {
@@ -48,6 +53,11 @@ export function ClassroomDevice({
   const [busy, setBusy] = useState<string | null>(null);
   const running = session.state === 'ACTIVE' || session.state === 'PAUSED';
   const physical = session.masterType === 'PHYSICAL';
+  // The room's device also serves other courses: commands only around this lecture.
+  const now = useNow(30_000);
+  const near =
+    running ||
+    (now >= Date.parse(session.startsAt) - COMMANDS_BEFORE_START_MS && now <= Date.parse(session.endsAt));
 
   const run = async (command: 'resync' | 'reboot' | 'identify', done: string) => {
     setBusy(command);
@@ -124,11 +134,14 @@ export function ClassroomDevice({
       ) : null}
       <Group
         header="Classroom device"
-        footer={
+        footer={[
           device.lastSeenAt
             ? `Last report ${time(device.lastSeenAt)}${device.firmwareVersion ? ` · firmware ${device.firmwareVersion}` : ''}.`
-            : 'The device has not reported yet.'
-        }
+            : 'The device has not reported yet.',
+          near ? null : 'You can control it from 30 minutes before the lecture.',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <Row
           title="Physical Master"
@@ -140,20 +153,28 @@ export function ClassroomDevice({
           title="Find the device"
           subtitle="Its screen flashes for 30 seconds"
           lead={<TileIcon name="flashlight-outline" tone="orange" />}
-          disabled={!device.online || busy !== null}
+          disabled={!near || !device.online || busy !== null}
           onPress={() => void run('identify', 'Its screen flashes for 30 seconds.')}
         />
+        {device.online ? null : (
+          <Row
+            title="Set up Wi-Fi"
+            subtitle="If its screen shows “No Wi-Fi” and a code"
+            lead={<TileIcon name="wifi-outline" tone="blue" />}
+            onPress={() => router.push('/device-setup')}
+          />
+        )}
         <Row
           title="Send schedule again"
           subtitle="Fixes a missing or old lecture plan"
           lead={<TileIcon name="sync-outline" tone="blue" />}
-          disabled={busy !== null}
+          disabled={!near || busy !== null}
           onPress={() => void run('resync', 'The device gets its schedule, settings and time again.')}
         />
         <Row
           title={<Text style={{ color: c.red, fontSize: 17 }}>Restart device</Text>}
           lead={<TileIcon name="power-outline" tone="red" />}
-          disabled={!device.online || busy !== null}
+          disabled={!near || !device.online || busy !== null}
           onPress={restart}
         />
       </Group>

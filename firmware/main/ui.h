@@ -72,6 +72,9 @@ void ui_show_boot(const char *version);
 
 void ui_show_status(ui_step_t step, const char *detail);
 
+/** 02d: no Wi-Fi; the QR the app scans to set the network over Bluetooth. */
+void ui_show_setup(const char *qr_payload);
+
 /** 04: the 8-character code on two lines; the ring drains until expires_at (0 = full ring). */
 void ui_show_pairing(const char *serial, const char *code, time_t expires_at);
 

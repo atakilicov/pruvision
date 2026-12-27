@@ -4,7 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "ble_setup.h"
 #include "cJSON.h"
+#include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -12,6 +14,7 @@
 #include "freertos/task.h"
 #include "mbedtls/pk.h"
 #include "mbedtls/x509_csr.h"
+#include "net.h"
 #include "nvs.h"
 #include "psa/crypto.h"
 #include "settings.h"
@@ -138,7 +141,13 @@ static esp_err_t generate_key_and_csr(char *key_pem, char *csr_pem)
 static int post_json(const char *path, cJSON *body, char *response, size_t response_size)
 {
     char url[200];
-    snprintf(url, sizeof(url), "%s%s", settings_get()->api_url, path);
+    // "http://host:3000/" would give "//api/v1/…", which the server does not route.
+    const char *base = settings_get()->api_url;
+    int base_len = (int)strlen(base);
+    while (base_len > 0 && base[base_len - 1] == '/') {
+        base_len--;
+    }
+    snprintf(url, sizeof(url), "%.*s%s", base_len, base, path);
     char *payload = cJSON_PrintUnformatted(body);
     if (!payload) {
         return -1;
@@ -148,8 +157,17 @@ static int post_json(const char *path, cJSON *body, char *response, size_t respo
         .url = url,
         .method = HTTP_METHOD_POST,
         .timeout_ms = 10000,
+        // https:// servers are checked against the bundled root CAs; without a
+        // verification option esp-tls refuses every TLS connection.
+        .crt_bundle_attach = esp_crt_bundle_attach,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (!client) {
+        // An address that does not parse: report it like an unreachable server, never crash.
+        ESP_LOGE(TAG, "Server address not usable: %s", url);
+        cJSON_free(payload);
+        return -1;
+    }
     esp_http_client_set_header(client, "Content-Type", "application/json");
     int status = -1;
     size_t payload_len = strlen(payload);
@@ -180,6 +198,17 @@ static const char *json_string(const cJSON *object, const char *name)
     return cJSON_IsString(item) ? item->valuestring : NULL;
 }
 
+/** The server did not answer; without Wi-Fi the setup code lets a phone set another network. */
+static void show_unreachable(void)
+{
+    char payload[BLE_SETUP_PAYLOAD_MAX];
+    if (!net_is_connected() && ble_setup_payload(payload)) {
+        ui_show_setup(payload);
+    } else {
+        ui_show_status(UI_STEP_SERVER_UNREACHABLE, identity_serial());
+    }
+}
+
 /** Enrolment request; returns the poll interval in seconds, or 0 on failure. */
 static int enrol(const char *code, const char *csr_pem, char *response)
 {
@@ -205,7 +234,7 @@ static int enrol(const char *code, const char *csr_pem, char *response)
         ui_show_status(UI_STEP_ALREADY_REGISTERED, identity_serial());
     } else {
         ESP_LOGW(TAG, "Enrolment failed, HTTP %d: %s", status, response);
-        ui_show_status(UI_STEP_SERVER_UNREACHABLE, identity_serial());
+        show_unreachable();
     }
     return 0;
 }
@@ -294,7 +323,7 @@ esp_err_t provisioning_run(identity_t *out)
             }
             if (status != 404) {
                 ESP_LOGW(TAG, "Poll failed, HTTP %d", status);
-                ui_show_status(UI_STEP_SERVER_UNREACHABLE, identity_serial());
+                show_unreachable();
                 shown_code[0] = '\0';
                 code_shown = false; // the error screen replaced it
                 vTaskDelay(pdMS_TO_TICKS(RETRY_SECS * 1000));

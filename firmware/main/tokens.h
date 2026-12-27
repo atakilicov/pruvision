@@ -22,6 +22,9 @@ esp_err_t token_ble(const uint8_t secret[TOKEN_SECRET_BYTES], uint8_t window, ui
 esp_err_t token_qr_payload(const uint8_t secret[TOKEN_SECRET_BYTES], const uint8_t session_id[TOKEN_SESSION_ID_BYTES],
                            uint8_t window, char out[TOKEN_QR_PAYLOAD_MAX]);
 
+/** Unpadded base64url; dst_size counts the padding and the NUL. Returns the length, 0 on failure. */
+size_t token_base64url(const uint8_t *src, size_t len, char *dst, size_t dst_size);
+
 /** Parses "0193a5f0-1111-7aaa-8bbb-000000000001" into 16 bytes. */
 esp_err_t token_parse_uuid(const char *uuid, uint8_t out[TOKEN_SESSION_ID_BYTES]);
 

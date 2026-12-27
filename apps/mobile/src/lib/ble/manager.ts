@@ -1,4 +1,4 @@
-// One BLE central for the whole app. The evidence collector and the
+// One BLE central for the whole app. The evidence collector, device setup and the
 // development spike both scan; whoever claims the scanner owns it.
 
 import { Platform } from 'react-native';
@@ -34,7 +34,7 @@ export async function bleState(): Promise<BleState> {
   return BleManager.checkState();
 }
 
-export type ScanOwner = 'evidence' | 'spike';
+export type ScanOwner = 'evidence' | 'spike' | 'setup';
 let owner: ScanOwner | null = null;
 
 export const scanner = {
@@ -44,7 +44,7 @@ export const scanner = {
   release(who: ScanOwner) {
     if (owner === who) owner = null;
   },
-  /** The spike takes precedence; evidence capture pauses while it runs. */
+  /** The spike and device setup take precedence; evidence capture pauses meanwhile. */
   mayScan(who: ScanOwner) {
     return owner === null || owner === who;
   },

@@ -19,8 +19,9 @@ static const char *TAG = "net";
 static EventGroupHandle_t events;
 static esp_netif_t *netif;
 static bool configured;
-// While a scan runs the station must not be connecting, so reconnects wait for it.
-static volatile bool scanning;
+// While a scan runs or the network changes the station must not be connecting, so reconnects wait.
+static volatile bool on_hold;
+static volatile TickType_t offline_since;
 static volatile int last_reason;
 static volatile bool started;
 
@@ -33,13 +34,14 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *event = data;
         if (xEventGroupGetBits(events) & CONNECTED_BIT) {
+            offline_since = xTaskGetTickCount();
             ESP_LOGW(TAG, "Wi-Fi lost (reason %d), reconnecting", event->reason);
         }
-        if (!scanning) {
+        if (!on_hold) {
             last_reason = event->reason;
         }
         xEventGroupClearBits(events, CONNECTED_BIT);
-        if (configured && !scanning) {
+        if (configured && !on_hold) {
             esp_wifi_connect();
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
@@ -50,12 +52,28 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     }
 }
 
+/** The station's configuration from the settings. */
+static esp_err_t configure(void)
+{
+    const settings_t *settings = settings_get();
+    wifi_config_t config = {0};
+    // Both fields need not end in NUL: a 32-byte SSID and a 64-digit hex PSK
+    // fill them completely, and strlcpy would cut off the last character.
+    memcpy(config.sta.ssid, settings->ssid, strnlen(settings->ssid, sizeof(config.sta.ssid)));
+    memcpy(config.sta.password, settings->password, strnlen(settings->password, sizeof(config.sta.password)));
+    // With several access points of the same SSID (extenders, campus Wi-Fi) take the strongest.
+    config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    return esp_wifi_set_config(WIFI_IF_STA, &config);
+}
+
 esp_err_t net_start(void)
 {
     const settings_t *settings = settings_get();
     configured = strlen(settings->ssid) > 0;
+    offline_since = xTaskGetTickCount();
     if (!configured) {
-        ESP_LOGW(TAG, "No Wi-Fi network: set one in the web panel over USB");
+        ESP_LOGW(TAG, "No Wi-Fi network: set one from the app or the web panel");
     }
     events = xEventGroupCreate();
     if (!events) {
@@ -70,14 +88,8 @@ esp_err_t net_start(void)
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
 
-    wifi_config_t config = {0};
-    strlcpy((char *)config.sta.ssid, settings->ssid, sizeof(config.sta.ssid));
-    strlcpy((char *)config.sta.password, settings->password, sizeof(config.sta.password));
-    // With several access points of the same SSID (extenders, campus Wi-Fi) take the strongest.
-    config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
-    config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &config));
+    ESP_ERROR_CHECK(configure());
     ESP_ERROR_CHECK(esp_wifi_start());
     // Mains powered: no modem sleep, so downlink frames (MQTT pings, schedules) are not
     // held back to the DTIM period. With BLE the radio still shares time slices.
@@ -87,6 +99,33 @@ esp_err_t net_start(void)
         ESP_LOGI(TAG, "Connecting to \"%s\"", settings->ssid);
     }
     return ESP_OK;
+}
+
+esp_err_t net_apply(void)
+{
+    if (!started) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    on_hold = true;
+    esp_wifi_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(300)); // the disconnect event of the old network
+    esp_err_t err = configure();
+    configured = settings_get()->ssid[0] != '\0';
+    last_reason = 0;
+    on_hold = false;
+    if (err == ESP_OK && configured) {
+        ESP_LOGI(TAG, "Connecting to \"%s\"", settings_get()->ssid);
+        err = esp_wifi_connect();
+    }
+    return err;
+}
+
+int net_offline_ms(void)
+{
+    if (!started || net_is_connected()) {
+        return 0;
+    }
+    return (int)pdTICKS_TO_MS(xTaskGetTickCount() - offline_since);
 }
 
 bool net_wait_connected(int timeout_ms)
@@ -156,7 +195,7 @@ int net_scan(net_ap_t *out, int max)
     bool connected = net_is_connected();
     if (!connected) {
         // A connection attempt in progress makes the scan fail with ESP_ERR_WIFI_STATE.
-        scanning = true;
+        on_hold = true;
         esp_wifi_disconnect();
         vTaskDelay(pdMS_TO_TICKS(200));
     }
@@ -205,7 +244,7 @@ int net_scan(net_ap_t *out, int max)
         ESP_LOGW(TAG, "Scan failed: %s", esp_err_to_name(err));
     }
     if (!connected) {
-        scanning = false;
+        on_hold = false;
         if (configured) {
             esp_wifi_connect();
         }

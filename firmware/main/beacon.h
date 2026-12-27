@@ -14,12 +14,15 @@
 
 #include <stdint.h>
 #include "esp_err.h"
+#include "host/ble_gap.h"
+#include "host/ble_gatt.h"
+#include "host/ble_uuid.h"
 #include "tokens.h"
 
 #define BEACON_SERVICE_UUID "0aee33cd-f46f-4fab-9f40-77fd713135c2"
 
-/** Starts the NimBLE host and waits until it can advertise. */
-esp_err_t beacon_init(void);
+/** Starts the NimBLE host with these GATT services (NULL: none) and waits until it can advertise. */
+esp_err_t beacon_init(const struct ble_gatt_svc_def *services);
 
 /**
  * Advertising TX power, as config/desired txPowerDbm (−24…20). The radio has
@@ -35,3 +38,11 @@ void beacon_set_interval(int ms);
 esp_err_t beacon_broadcast(const uint8_t token[TOKEN_BLE_BYTES]);
 
 esp_err_t beacon_stop(void);
+
+/**
+ * Connectable advertising for setup (ble_setup.c). A window token always takes
+ * precedence: nothing happens while one is broadcast, and the next broadcast
+ * ends setup advertising. Does nothing when already advertising.
+ */
+void beacon_setup_start(const ble_uuid128_t *service, const char *name, ble_gap_event_fn *on_event);
+void beacon_setup_stop(void);

@@ -205,6 +205,7 @@ Template D, QR:
 | 01 | Starting | boot, and while Wi-Fi, time, server and schedule are in progress | — | white spinner | PRUVISION mark 64 px white at (120, 90), floor at 35 %, no disc | wordmark image y 142; version y 166; step icon 20 px white at y 196, blinking 20 ↔ 100 % opacity, 0.6 s each way (static when minimal) |
 | 02a | Connecting to Wi-Fi (on 01: icon only) | `net` connecting | A | white spinner | busy disc, `wifi-high` | title; caption SSID |
 | 02b | No Wi-Fi | Wi-Fi failed, retrying | A | orange spinner | orange disc, `wifi-slash` | title; sub "Retrying…"; caption SSID |
+| 02d | No Wi-Fi, set up from the app | no Wi-Fi and nothing to broadcast (device-protocol §1.2); replaces 02b, 02c and, without Wi-Fi, 06a and 13 | D | orange full | QR `pvs1.…` | "No Wi-Fi" above (y 38, orange); "Scan in app" below |
 | 03 | Syncing time (on 01: icon only) | SNTP before first sync | A | white spinner | busy disc, `clock-clockwise` | title |
 | 04 | Pairing code | PROVISIONING, code shown | C | indigo, drains over the 15-min code lifetime | — | label; code `K7Q2` / `M9XD`; serial |
 | 05a | Server unreachable | enrol/poll HTTP error | A | orange spinner | orange disc, `cloud-slash` | title; "Retrying…"; serial |

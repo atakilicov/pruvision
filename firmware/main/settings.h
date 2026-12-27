@@ -1,7 +1,8 @@
 #pragma once
 
 // Network settings: the Wi-Fi network and the PRUVISION server. They are set
-// from the web panel over USB (usb_setup.c) and kept in NVS; until then the
+// from the web panel over USB (usb_setup.c) or from the instructor's phone over
+// Bluetooth (ble_setup.c) and kept in NVS; until then the
 // development values of the build (sdkconfig.local) apply. A factory reset
 // erases them along with the credentials.
 
@@ -21,5 +22,5 @@ void settings_load(void);
 
 const settings_t *settings_get(void);
 
-/** Stores all fields; they apply after the next restart. */
+/** Stores all fields; they apply after a restart, the Wi-Fi network also with net_apply(). */
 esp_err_t settings_save(const settings_t *settings);

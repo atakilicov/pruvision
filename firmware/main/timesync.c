@@ -2,7 +2,9 @@
 
 #include <sys/time.h>
 #include <time.h>
+#include "esp_event.h"
 #include "esp_log.h"
+#include "esp_netif.h"
 #include "esp_netif_sntp.h"
 #include "esp_timer.h"
 #include "sdkconfig.h"
@@ -23,11 +25,26 @@ static void on_sync(struct timeval *tv)
     ESP_LOGI(TAG, "SNTP sync, UTC %s", text);
 }
 
+/**
+ * Without a network the retries back off to minutes. Ask again as soon as there
+ * is one: the device stays in Safe Hold until it has the time.
+ */
+static void on_got_ip(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    if (!timesync_is_reliable()) {
+        esp_netif_sntp_start();
+    }
+}
+
 esp_err_t timesync_start(void)
 {
     esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_PV_NTP_SERVER);
     config.sync_cb = on_sync;
-    return esp_netif_sntp_init(&config);
+    esp_err_t err = esp_netif_sntp_init(&config);
+    if (err != ESP_OK) {
+        return err;
+    }
+    return esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_got_ip, NULL);
 }
 
 bool timesync_wait(int timeout_ms)

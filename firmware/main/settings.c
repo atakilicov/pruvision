@@ -33,7 +33,7 @@ void settings_load(void)
         nvs_close(nvs);
     }
     ESP_LOGI(TAG, "Wi-Fi \"%s\", server %s (%s)", current.ssid, current.api_url,
-             stored ? "set over USB" : "from the build");
+             stored ? "set on the device" : "from the build");
 }
 
 const settings_t *settings_get(void)

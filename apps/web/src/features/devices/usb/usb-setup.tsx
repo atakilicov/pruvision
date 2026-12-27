@@ -182,13 +182,26 @@ export function UsbSetup({
     }
   }
 
+  /** A usable http(s) address without trailing slashes (the device appends paths), or null. */
+  function serverAddress(input: string): string | null {
+    const value = input.trim().replace(/\/+$/, '');
+    try {
+      const url = new URL(value);
+      if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname || url.search || url.hash) return null;
+      return value;
+    } catch {
+      return null;
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!device.current || !info) return;
     const data = new FormData(event.currentTarget);
-    const ssid = String(choice === OTHER ? (data.get('otherSsid') ?? '') : choice).trim();
+    // A scanned name is used as it is: spaces at its ends belong to it.
+    const ssid = choice === OTHER ? String(data.get('otherSsid') ?? '').trim() : choice;
     const password = String(data.get('password') ?? '');
-    const apiUrl = String(data.get('apiUrl') ?? '').trim();
+    const apiUrl = serverAddress(String(data.get('apiUrl') ?? ''));
     const mqttHost = String(data.get('mqttHost') ?? '').trim();
     const sameNetwork = ssid === info.wifi.ssid;
     const secure = networks?.find((n) => n.ssid === ssid)?.secure ?? true;
@@ -199,7 +212,7 @@ export function UsbSetup({
       found.password = 'A Wi-Fi password has 8 to 63 characters.';
     else if (!password && !sameNetwork && secure && choice !== OTHER)
       found.password = 'Enter the password of this network.';
-    if (!/^https?:\/\/\S+$/.test(apiUrl) || !mqttHost)
+    if (!apiUrl || !/^[^\s:/@]+$/.test(mqttHost))
       found.server = 'Enter the server and broker addresses, e.g. http://192.168.1.20:3000 and 192.168.1.20.';
     setFieldErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -211,7 +224,7 @@ export function UsbSetup({
         ssid,
         // Empty on the same network keeps the stored password.
         password: password || (sameNetwork ? undefined : ''),
-        apiUrl,
+        apiUrl: apiUrl!,
         mqttHost,
       });
       restartedAt.current = Date.now();
@@ -225,6 +238,9 @@ export function UsbSetup({
       else if (code === 'SSID_INVALID') setFieldErrors({ ssid: USB_ERRORS[code] });
       else if (code === 'API_URL_INVALID' || code === 'MQTT_HOST_INVALID')
         setFieldErrors({ server: USB_ERRORS[code] });
+      else if (code === 'TIMEOUT')
+        // The answer may have been lost while the device saved and restarted.
+        setError('The device did not answer. It may be restarting with the new settings: reconnect to check.');
       else setError(USB_ERRORS[code] ?? 'The device did not take the settings. Try again.');
     }
   }
@@ -421,7 +437,7 @@ export function UsbSetup({
                 <Button type="button" variant="secondary" onClick={() => scan()} disabled={busy || scanning}>
                   {scanning ? 'Scanning…' : 'Scan again'}
                 </Button>
-                <Button type="submit" disabled={busy || info.windowOpen}>
+                <Button type="submit" disabled={busy || scanning || info.windowOpen}>
                   {phase === 'saving' ? 'Saving…' : 'Save and restart'}
                 </Button>
               </div>

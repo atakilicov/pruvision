@@ -45,8 +45,7 @@ esp_err_t token_ble(const uint8_t secret[TOKEN_SECRET_BYTES], uint8_t window, ui
     return derive(secret, "BLE", window, out, TOKEN_BLE_BYTES);
 }
 
-/** Unpadded base64url, NUL-terminated. Returns the number of characters written. */
-static size_t base64url(const uint8_t *src, size_t len, char *dst, size_t dst_size)
+size_t token_base64url(const uint8_t *src, size_t len, char *dst, size_t dst_size)
 {
     size_t written = 0;
     if (mbedtls_base64_encode((unsigned char *)dst, dst_size, &written, src, len) != 0) {
@@ -76,8 +75,8 @@ esp_err_t token_qr_payload(const uint8_t secret[TOKEN_SECRET_BYTES], const uint8
     }
     char id[25];
     char mac_text[17];
-    if (base64url(session_id, TOKEN_SESSION_ID_BYTES, id, sizeof(id)) == 0 ||
-        base64url(mac, sizeof(mac), mac_text, sizeof(mac_text)) == 0) {
+    if (token_base64url(session_id, TOKEN_SESSION_ID_BYTES, id, sizeof(id)) == 0 ||
+        token_base64url(mac, sizeof(mac), mac_text, sizeof(mac_text)) == 0) {
         return ESP_FAIL;
     }
     snprintf(out, TOKEN_QR_PAYLOAD_MAX, "pvq1.%s.%u.%s", id, window, mac_text);

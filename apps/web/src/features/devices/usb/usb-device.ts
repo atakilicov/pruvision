@@ -21,6 +21,7 @@ export class UsbError extends Error {
 /** Setup over USB with a Physical Master through Web Serial (device-protocol.md §1.1). */
 export class UsbDevice {
   private nextId = 1;
+  private last: Promise<unknown> = Promise.resolve();
   private readonly waiting = new Map<
     number,
     { resolve: (m: UsbMessage) => void; reject: (e: Error) => void }
@@ -99,7 +100,18 @@ export class UsbDevice {
     this.onLost?.();
   }
 
-  private async request(body: UsbRequest): Promise<UsbMessage> {
+  /**
+   * One request at a time: the device answers them in turn (a scan takes many
+   * seconds), so a request's timeout must start when it is sent, not while it
+   * waits behind another. It also keeps two writers off the port.
+   */
+  private request(body: UsbRequest): Promise<UsbMessage> {
+    const next = this.last.then(() => this.send(body));
+    this.last = next.catch(() => undefined);
+    return next;
+  }
+
+  private async send(body: UsbRequest): Promise<UsbMessage> {
     if (this.closed) throw new UsbError('DISCONNECTED');
     const id = this.nextId++;
     const answer = new Promise<UsbMessage>((resolve, reject) => {
@@ -108,11 +120,17 @@ export class UsbDevice {
         if (this.waiting.delete(id)) reject(new UsbError('TIMEOUT'));
       }, TIMEOUT_MS[body.cmd]);
     });
-    const writer = this.port.writable!.getWriter();
     try {
-      await writer.write(new TextEncoder().encode(`${JSON.stringify({ ...body, id })}\n`));
-    } finally {
-      writer.releaseLock();
+      const writer = this.port.writable!.getWriter();
+      try {
+        await writer.write(new TextEncoder().encode(`${JSON.stringify({ ...body, id })}\n`));
+      } finally {
+        writer.releaseLock();
+      }
+    } catch (error) {
+      this.waiting.delete(id);
+      answer.catch(() => undefined);
+      throw error;
     }
     const message = await answer;
     if (message.type === 'error') throw new UsbError(message.error);

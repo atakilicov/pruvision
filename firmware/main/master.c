@@ -4,6 +4,7 @@
 #include <string.h>
 #include <sys/time.h>
 #include "beacon.h"
+#include "ble_setup.h"
 #include "cJSON.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -20,6 +21,8 @@
 static const char *TAG = "master";
 
 #define STATUS_PERIOD_SECS 60
+// A short Wi-Fi gap does not replace the screen with the setup code.
+#define SETUP_AFTER_MS     10000
 
 typedef enum {
     STATE_CONNECTING,
@@ -48,6 +51,8 @@ static int adv_interval_ms = 250;
 static ui_locale_t locale = UI_LOCALE_EN;
 static bool minimal_display;
 static volatile bool decommissioned;
+// Set by the REBOOT command; the master loop restarts (see on_command).
+static volatile bool reboot_requested;
 static volatile bool identify_requested;
 static volatile bool identify_stop_requested;
 static volatile bool window_open;
@@ -196,11 +201,11 @@ static void on_command(const char *data, size_t len)
         status_requested = true;
         ack_command(id->valuestring, NULL);
     } else if (strcmp(type->valuestring, "REBOOT") == 0) {
+        // Not restarted here: esp-mqtt sends the PUBACK only after this handler
+        // returns. Without it the broker keeps the command in the persistent
+        // session and delivers it again on every connect (a reboot loop).
         ack_command(id->valuestring, NULL);
-        beacon_stop();
-        ui_show_status(UI_STEP_RESTARTING, NULL);
-        vTaskDelay(pdMS_TO_TICKS(1500));
-        esp_restart();
+        reboot_requested = true;
     } else if (strcmp(type->valuestring, "IDENTIFY") == 0) {
         // The display and LED flash; the master loop starts it so LVGL is not driven from here.
         identify_requested = true;
@@ -305,6 +310,7 @@ typedef struct {
     ui_locale_t locale;
     bool online;
     bool minimal;
+    uint32_t setup; // the setup code on the screen (its generation), 0: none
 } view_t;
 
 typedef struct {
@@ -351,6 +357,11 @@ static void show(const view_t *v, const schedule_t *s, const scene_t *scene)
     const char *room = s->room_name[0] ? s->room_name : NULL;
     bool offline = v->state == STATE_OFFLINE_OPERATION;
     ui_set_minimal(v->minimal);
+    char setup[BLE_SETUP_PAYLOAD_MAX];
+    if (v->setup && ble_setup_payload(setup)) {
+        ui_show_setup(setup);
+        return;
+    }
     switch (v->state) {
     case STATE_CONNECTING:
         ui_show_status(UI_STEP_CONNECTING, NULL);
@@ -436,6 +447,14 @@ void master_run(const identity_t *identity)
             vTaskDelay(pdMS_TO_TICKS(1000));
             esp_restart();
         }
+        if (reboot_requested) {
+            beacon_stop();
+            ui_show_status(UI_STEP_RESTARTING, NULL);
+            ESP_LOGI(TAG, "Restarting (REBOOT command)");
+            // Time for the PUBACK and the ack to leave.
+            vTaskDelay(pdMS_TO_TICKS(1500));
+            esp_restart();
+        }
         time_t now = time(NULL);
         bool online = link_is_connected();
         bool time_ok = timesync_is_reliable();
@@ -500,6 +519,9 @@ void master_run(const identity_t *identity)
         view.locale = locale;
         view.online = online;
         view.minimal = minimal_display;
+        // Nothing to show or broadcast and no Wi-Fi: offer to set another network.
+        bool idle = next == STATE_CONNECTING || next == STATE_CONFIG_SYNC || next == STATE_SAFE_HOLD;
+        view.setup = idle && net_offline_ms() > SETUP_AFTER_MS ? ble_setup_generation() : 0;
         if (memcmp(&view, &shown, sizeof(view)) != 0) {
             show(&view, &schedule, &scene);
             shown = view;

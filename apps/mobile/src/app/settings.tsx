@@ -57,6 +57,12 @@ export default function Settings() {
         ) : null}
         {s.mode === 'STUDENT' ? <BackgroundSetup /> : null}
 
+        {s.mode === 'INSTRUCTOR' ? (
+          <Group header="Classroom device" footer="For a device that shows “No Wi-Fi” and a code on its screen.">
+            <Row title="Set up Wi-Fi" onPress={() => router.push('/device-setup')} />
+          </Group>
+        ) : null}
+
         {__DEV__ ? (
           <Group header="Development" footer={`API ${API_ORIGIN} · app ${Constants.expoConfig?.version ?? ''}`}>
             <Row title="BLE spike" subtitle="Step 1 measurements; pauses evidence capture while a case runs" onPress={() => router.push('/dev/ble-spike')} />
