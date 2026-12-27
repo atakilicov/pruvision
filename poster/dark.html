@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PRUVISION – Graduation project poster – 22COMP1035</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="dark.css">
+</head>
+<body>
+<main class="poster">
+
+<header>
+  <img class="brand" src="assets/dark/pruvision-lockup.svg" alt="PRUVISION">
+  <img class="dept" src="assets/dark/isik-cse-logo.svg" alt="Işık University Computer Science and Engineering">
+  <h1>Bluetooth Low Energy Based Periodic<br>Attendance Verification Platform for Universities</h1>
+  <p class="course">COMP/SOFT4902/4912<br>Graduation Design Project</p>
+  <p class="people"><b>Ata Kılıç</b> 22COMP1035<span>Supervisor <b>Dr. Öğr. Üyesi Emine Ekin</b></span></p>
+</header>
+
+<section class="tile intro">
+  <h4>Introduction</h4>
+  <h2>Attendance without<br>the roll call.</h2>
+  <p>A small classroom device sends a Bluetooth signal. Students’ phones hear it, and the system records who is there.</p>
+</section>
+<section class="tile why">
+  <div>
+    <h4>Why</h4>
+    <h2>A signature shows<br>one moment.</h2>
+    <p>PRUVISION checks several times during the class.</p>
+  </div>
+  <ul class="sheet"><li><u></u><svg viewBox="-2 -2 50 16" fill="none" stroke="#0071e3" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M0 9c5-9 9-10 8-3s-6 8-3 3 8-8 9-4-1 5 3 2 5-6 7-3 0 4 4 1 9-3 16-2"/></svg></li><li><u></u><svg viewBox="-2 -2 50 16" fill="none" stroke="#0071e3" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M0 8c3-8 8-9 7-2s-4 7 0 3 5-9 8-6-2 8 3 5 6-7 9-3 6 1 12-1"/></svg></li><li><u></u><svg viewBox="-2 -2 50 16" fill="none" stroke="#0071e3" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M0 6c6-6 11-5 7 1s-3 5 2 2 6-8 9-5-1 6 3 4 7-5 10-2 5 2 13 0"/></svg></li><li><u></u></li></ul>
+</section>
+
+<section class="tile packet">
+  <h3>Inside the signal</h3>
+  <div class="field"><b>PRUVISION ID</b><span>“This is our device”</span></div>
+  <div class="field code8"><b>3e95 d567 5d6e 8680</b><span>New code for every check</span></div>
+  <p>No student data</p>
+</section>
+<section class="tile mini privacy"><h3>No GPS.<br>No face scan.</h3><i class="app">&#xf578;</i></section>
+<section class="tile hero"><h3>The device on the classroom wall</h3><img src="assets/device.png" alt="The PRUVISION classroom device from the front"></section>
+<section class="tile pocket">
+  <h3>The app in the pocket</h3>
+  <p>Verified on Android,<br>iPhone in testing</p>
+  <div class="iphone">
+    <s class="b1"></s><s class="b2"></s><s class="b3"></s><s class="b4"></s>
+    <div class="screen">
+      <time class="clock">11:32</time><u class="island"></u>
+      <svg class="battery" viewBox="0 0 78 14"><path d="M0 9h3v4H0zM5 7h3v6H5zM10 4h3v9h-3zM15 1h3v12h-3z"/><path d="M33 3.2c2.7 0 5.2 1 7 2.8l1.2-1.2A11.700 11.700 0 0 0 33 1.500a11.700 11.700 0 0 0-8.200 3.300L26 6a10 10 0 0 1 7-2.800zm0 4c1.600 0 3 .6 4.100 1.600l1.200-1.200A7.600 7.600 0 0 0 33 5.500a7.600 7.600 0 0 0-5.300 2.100l1.200 1.200A6 6 0 0 1 33 7.200zm0 3.300-2.200 1L33 13.500l2.200-2z"/><rect x="48.500" y="1.500" width="24" height="11" rx="3.500" fill="none" stroke="#000" stroke-opacity=".4"/><rect x="50" y="3" width="21" height="8" rx="2.200"/><path d="M74 5v4c.9-.3 1.500-1.100 1.500-2S74.900 5.300 74 5z" opacity=".5"/></svg>
+      <div class="nav"><img src="assets/dark/pruvision-lockup.svg" alt=""><em>EŞ</em></div>
+      <div class="large">Today</div>
+      <div class="sub">Monday, 16 November</div>
+      <div class="card">
+        <div class="cap"><u></u>Now · until 11:50</div>
+        <div class="code">MATH1101</div>
+        <div class="name">Calculus I</div>
+        <div class="meta">Room B-204</div>
+        <div class="status"><i class="ion g">&#xf21e;</i><span>Your attendance is recorded</span><i class="ion c">&#xf23b;</i></div>
+      </div>
+      <div class="group">
+        <div class="row"><time>09:00</time><div>COMP1111<small>A-110</small></div><i class="ion g">&#xf21e;</i></div>
+        <div class="row"><time>11:00</time><div>MATH1101<small>B-204</small></div><b><u></u>Live</b></div>
+        <div class="row"><time>14:00</time><div>PHYS1101<small>C-301</small></div></div>
+      </div>
+      <div class="tabs">
+        <div class="on"><i class="ion">&#xf5e3;</i>Today</div>
+        <div><i class="ion">&#xf1d6;</i>Schedule</div>
+        <div><i class="ion">&#xf21f;</i>Attendance</div>
+        <div><i class="ion">&#xf47f;</i>Alerts</div>
+      </div>
+      <u class="home"></u>
+    </div>
+  </div>
+</section>
+
+<section class="tile how">
+  <h4>How it works</h4>
+  <div class="steps">
+    <div><div class="pic"><span class="cut"></span></div><h3>1. The device sends</h3><p>It repeats a short code over Bluetooth Low Energy (BLE) every 250 ms.</p></div>
+    <div><div class="pic"><div class="iphone"><div class="screen"><i class="ion">&#xf4ff;</i></div></div></div><h3>2. The phone hears</h3><p>The app picks up the code in the background. No pairing, no tap.</p></div>
+    <div><div class="pic"><span class="rack"><u></u><u></u><u></u></span></div><h3>3. The server verifies</h3><p>It computes the same code with a secret key and checks the time.</p></div>
+    <div><div class="pic"><span class="record"><b>Elif Şahin</b><small>MATH1101</small><em><i class="ion">&#xf21d;</i>Verified</em></span></div><h3>4. The result is ready</h3><p>If too few codes arrive, the instructor decides.</p></div>
+    <span class="link l1"><small>BLE</small><svg class="arcs" viewBox="0 0 52 60" fill="none" stroke="#0071e3" stroke-width="3.400" stroke-linecap="round"><path d="M8 24a9 9 0 0 1 0 12" opacity="1.0"/><path d="M17 19a16 16 0 0 1 0 22" opacity="0.8"/><path d="M26 14a23 23 0 0 1 0 32" opacity="0.6"/><path d="M35 9a30 30 0 0 1 0 42" opacity="0.4"/></svg></span>
+    <span class="link l2"><small>Internet</small><svg class="arrow" viewBox="0 0 100 12" fill="none" stroke="#0071e3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6H97M91 1.500l6 4.500-6 4.500"/></svg></span>
+    <span class="link l3"><small>End of class</small><svg class="arrow" viewBox="0 0 100 12" fill="none" stroke="#0071e3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6H97M91 1.500l6 4.500-6 4.500"/></svg></span>
+  </div>
+</section>
+
+<section class="tile panel">
+  <h3>Every classroom in one web panel</h3>
+  <div class="display"><img src="assets/panel-device-dark.png" alt="Device page of the web panel"></div>
+</section>
+<section class="tile results">
+  <h4>Results</h4>
+  <strong>2–25 s</strong>
+  <p>to record a check, measured on one Android phone, also with its screen off</p>
+  <p class="tests"><b>133</b> automated tests pass</p>
+</section>
+<section class="tile future">
+  <h4>Future work</h4>
+  <ul>
+    <li><i class="ion">&#xf31f;</i>Test over<br>10 sessions</li>
+    <li><i class="ion">&#xf4b4;</i>iPhone trials</li>
+    <li><i class="ion">&#xf49f;</i>Volunteer pilot</li>
+    <li><i class="ion">&#xf3b8;</i>Link to student<br>records</li>
+  </ul>
+</section>
+
+<section class="tile mini m1"><h3>Phone offline?<br>It sends later</h3><i class="app">&#xf25a;</i></section>
+<section class="tile mini m2"><h3>No device? The<br>instructor’s phone sends</h3><i class="app">&#xf4b4;</i></section>
+<section class="tile mini m3"><h3>Never an<br>automatic absence</h3><i class="app">&#xf4a5;</i></section>
+
+<section class="tile tech">
+  <h4>Built with</h4>
+  <div class="logos">
+    <figure><img src="assets/logos/typescript.svg" alt=""><figcaption>TypeScript</figcaption></figure>
+    <figure><img src="assets/logos/nestjs.svg" alt=""><figcaption>NestJS</figcaption></figure>
+    <figure><img src="assets/dark/nextjs.svg" alt=""><figcaption>Next.js</figcaption></figure>
+    <figure><img src="assets/logos/react.svg" alt=""><figcaption>React Native</figcaption></figure>
+    <figure><img src="assets/dark/prisma.svg" alt=""><figcaption>Prisma</figcaption></figure>
+    <figure><img src="assets/logos/postgresql.svg" alt=""><figcaption>PostgreSQL</figcaption></figure>
+    <figure><img src="assets/logos/google-cloud.svg" alt=""><figcaption>Google Cloud</figcaption></figure>
+    <figure><i class="fab">&#xf294;</i><figcaption>Bluetooth LE</figcaption></figure>
+    <figure><img class="wide" src="assets/dark/espressif.svg" alt=""><figcaption>ESP32-S3</figcaption></figure>
+  </div>
+</section>
+<section class="tile demo"><h3>Live<br>demo</h3><img src="assets/qr.svg" alt="QR code: https://pruvision.kilicov.dev"></section>
+
+<footer>The device is rendered from its CAD model and the app is redrawn. Names, courses and codes are sample data. pruvision.kilicov.dev</footer>
+</main>
+</body>
+</html>

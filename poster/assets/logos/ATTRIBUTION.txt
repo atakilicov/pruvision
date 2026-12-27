@@ -1,0 +1,2 @@
+Logos: Atom Material Icons (MIT, (c) Elior Boukhobza, Philipp Kief), tinted to the brand colours.
+Espressif: ESP-IDF docs/_static/espressif-logo.svg. Trademarks belong to their owners.

@@ -1,0 +1,34 @@
+/* The dark poster: style.css on a night photo, cards of Liquid Glass (baked by tools/glass.py) */
+:root { --ink: #ffffff; --soft: #d8dbe3; --page: rgba(255, 255, 255, .10); --blue: #6db5ff; }
+body { background: #0b1118; }
+.poster { background: url(assets/glass.jpg) 0 0 / 420mm 594mm no-repeat; }
+.tile { background: none; }
+.course, .people { color: #d5d9e2; }
+
+.hero img { position: absolute; width: 104mm; height: 104mm; left: 50%; margin-left: -52mm; top: 21mm; }
+.cut { background: url(assets/device.png) -1.650mm -1.650mm / 36.300mm auto; }
+
+/* Small glass inside the cards */
+.app { background: linear-gradient(145deg, rgba(255,255,255,.26), rgba(255,255,255,.08)); border: .25mm solid rgba(255,255,255,.30); color: #fff; line-height: 22.500mm; }
+.field, .record, .sheet { background: rgba(255,255,255,.10); border: .2mm solid rgba(255,255,255,.16); }
+.sheet { border-bottom: 0; } .sheet li { border-color: rgba(255,255,255,.18); } .sheet u { background: rgba(255,255,255,.35); }
+.code8 { background: rgba(72,160,255,.26); border-color: rgba(140,198,255,.40); } .code8 b { color: #a9d4ff; }
+.rack u { background: linear-gradient(rgba(255,255,255,.26), rgba(255,255,255,.12)); border: .2mm solid rgba(255,255,255,.22); }
+.rack u::after { background: rgba(255,255,255,.45); }
+.link path { stroke: #6db5ff; } .sheet path { stroke: #8cc6ff; }
+
+/* The app in its dark mode */
+.screen, .pic .screen { background: #000; color: #fff; }
+.pocket .card, .pocket .group { background: #1c1c1e; }
+.pocket .cap { color: #30d158; } .pocket .row b { background: #30d15833; color: #30d158; }
+.pocket .status, .pocket .row + .row { border-color: #3a3a3c; }
+.pocket .screen .clock { color: #fff; } .battery { fill: #fff; } .battery rect[stroke] { stroke: #fff; fill: none; }
+.island { background: #000; box-shadow: 0 0 0 .15mm #1c1c1e; }
+.iphone { background: linear-gradient(90deg, #4a4a4f, #b5b5ba 1.200%, #6a6a6f 2.500%, #6a6a6f 97.500%, #b5b5ba 98.800%, #4a4a4f); }
+.display { background: #1b1b1d; border-color: #000; box-shadow: 0 0 0 .3mm rgba(255,255,255,.28); }
+
+.logos .fab { color: #3d9dff; }
+.demo img { background: #fff; padding: 1.800mm; border-radius: 3mm; }
+footer { color: #b9bcc6; }
+.logos figure:first-child img { background: linear-gradient(#fff, #fff) 50% 50% / 80% 80% no-repeat; }   /* the letters are holes */
+.pic .iphone { background: #a5a5ab; } .pic .iphone::before { inset: .45mm; }
