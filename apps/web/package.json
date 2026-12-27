@@ -13,6 +13,7 @@
   "dependencies": {
     "@pruvision/contracts": "workspace:*",
     "@react-three/fiber": "9.8.2",
+    "motion": "^15.0.3",
     "next": "16.4.2",
     "openapi-fetch": "0.17.0",
     "react": "19.3.0",
